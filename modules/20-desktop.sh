@@ -13,12 +13,15 @@ log "Module 20: Installing Xorg, GPU drivers, minimal XFCE 4.20, LightDM, xfce4-
 xbps_install \
     xorg mesa-dri vulkan-loader \
     xfwm4 xfce4-session xfce4-panel xfce4-settings xfdesktop xfconf \
-    Thunar xfce4-power-manager xfce4-pulseaudio-plugin xfce4-clipman-plugin xfce4-genmon-plugin xfce-polkit xfce4-docklike-plugin \
+    Thunar thunar-archive-plugin thunar-volman thunar-media-tags-plugin \
+    xfce4-power-manager xfce4-pulseaudio-plugin xfce4-clipman-plugin xfce4-genmon-plugin xfce-polkit xfce4-docklike-plugin \
     lightdm lightdm-gtk-greeter \
-    gvfs gvfs-mtp gvfs-smb ntfs-3g tumbler ffmpegthumbnailer \
+    gvfs gvfs-mtp gvfs-smb ntfs-3g tumbler ffmpegthumbnailer xdg-user-dirs \
     xdg-desktop-portal xdg-desktop-portal-gtk \
-    firefox xfce4-terminal pavucontrol xfce4-screenshooter \
-    unzip 7zip xarchiver ristretto mpv mousepad
+    firefox xfce4-terminal pavucontrol xfce4-screenshooter brightnessctl \
+    zip unzip 7zip zstd bzip2 xz gzip xarchiver ristretto mpv mousepad \
+    ncdu fzf ripgrep fd
+xbps_install_available unrar
 
 # Vulkan + video-acceleration stack for every detected GPU vendor (both if detection is impossible)
 VENDORS="$(gpu_vendors)"
@@ -45,6 +48,16 @@ enable_service lightdm
 install_file "${REPO_ROOT}/configs/mpv/mpv.conf" "${TARGET_HOME}/.config/mpv/mpv.conf" 0644
 run_cmd chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.config/mpv"
 
+# Laptop touchpad ergonomics (tap-to-click, natural scroll, DWT) + flat external gaming mouse accel
+install_file "${REPO_ROOT}/configs/xorg/30-input-libinput.conf" "/etc/X11/xorg.conf.d/30-input-libinput.conf" 0644
+
+if [ "${DRY_RUN}" != "1" ]; then
+    # video group enables passwordless brightnessctl via /usr/lib/udev/rules.d/90-brightnessctl.rules
+    usermod -aG video "${TARGET_USER}" 2>/dev/null || true
+    udevadm trigger --subsystem-match=backlight 2>/dev/null || true
+    su -s /bin/sh - "${TARGET_USER}" -c xdg-user-dirs-update 2>/dev/null || true
+fi
+
 # Always lock screen via LightDM before suspend / lid close
 log "Configuring auto-lock on lid close & suspend..."
 install_file "${REPO_ROOT}/configs/elogind/10-lock.sh" "/etc/elogind/system-sleep/10-lock.sh" 0755
@@ -52,6 +65,7 @@ install_file "${REPO_ROOT}/configs/elogind/10-lock.sh" "/etc/elogind/system-slee
 run_xfconf_session '
 xfconf-query -c xfce4-session -p /general/LockCommand -n -t string -s "dm-tool lock"
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s true
+xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/handle-brightness-keys -n -t bool -s false
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/logind-handle-lid-switch -n -t bool -s false
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lid-action-on-battery -n -t uint -s 1
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lid-action-on-ac -n -t uint -s 1

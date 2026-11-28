@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Validated root helper to sync /etc/lightdm/lightdm-gtk-greeter.conf background.
+# Copies user-home images to /usr/share/backgrounds/.noir-greeter-active.<ext> so lightdm can read them.
+set -euo pipefail
+
+[ "$#" -eq 1 ] || { echo "usage: noir-set-greeter-bg <image-path>" >&2; exit 2; }
+
+# Only honor test path overrides when unprivileged; root writes strictly to system paths.
+if [ "$(id -u)" -eq 0 ]; then
+    GREETER_CONF="/etc/lightdm/lightdm-gtk-greeter.conf"
+    BG_DIR="/usr/share/backgrounds"
+else
+    GREETER_CONF="${NOIR_GREETER_CONF:-/etc/lightdm/lightdm-gtk-greeter.conf}"
+    BG_DIR="${NOIR_BG_DIR:-/usr/share/backgrounds}"
+fi
+
+src="$(realpath -e -- "$1" 2>/dev/null || true)"
+[ -n "$src" ] && [ -f "$src" ] && [ -s "$src" ] || { echo "noir-set-greeter-bg: invalid file" >&2; exit 1; }
+
+# Reject newlines or control chars that could inject extra INI lines
+case "$src" in
+    *$'\n'*|*$'\r'*) echo "noir-set-greeter-bg: invalid path" >&2; exit 1 ;;
+esac
+
+size="$(stat -c%s -- "$src")"
+[ "$size" -le 33554432 ] || { echo "noir-set-greeter-bg: file exceeds 32 MiB limit" >&2; exit 1; }
+
+ext="${src##*.}"
+ext="${ext,,}"
+case "$ext" in
+    jpg|jpeg|png|webp) ;;
+    *) echo "noir-set-greeter-bg: unsupported image extension: .$ext" >&2; exit 1 ;;
+esac
+
+mkdir -p "$BG_DIR"
+bg_real="$(realpath -e -- "$BG_DIR")"
+if [[ "$src" == "${bg_real}/"* ]]; then
+    dst="$src"
+else
+    rm -f "${bg_real}"/.noir-greeter-active.*
+    dst="${bg_real}/.noir-greeter-active.${ext}"
+    install -m 0644 -- "$src" "$dst"
+fi
+
+[ -f "$GREETER_CONF" ] || exit 0
+tmp="$(mktemp "${GREETER_CONF}.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+awk -v bg="$dst" '
+    BEGIN { done = 0 }
+    /^[[:space:]]*background[[:space:]]*=/ && !done { print "background = " bg; done = 1; next }
+    { print }
+    END { if (!done) print "background = " bg }
+' "$GREETER_CONF" > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$GREETER_CONF"
+trap - EXIT

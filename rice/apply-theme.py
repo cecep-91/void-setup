@@ -657,9 +657,11 @@ gtk-xft-rgba=rgb
     padding-right: 3px;
 }}
 
-/* Permanent crisp 1px x 14px vertical divider right before Wi-Fi (#genmon-12) */
-#genmon-12 .genmon_plugin,
+/* Permanent crisp 1px x 14px vertical divider right before Wi-Fi (#genmon-12 only) */
 .genmon_plugin {{
+    padding: 0;
+}}
+#genmon-12 .genmon_plugin {{
     background-image: linear-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.34));
     background-size: 1px 14px;
     background-position: 7px center;
@@ -673,7 +675,6 @@ gtk-xft-rgba=rgb
     padding: 0;
     margin: 0;
 }}
-#genmon-12 button,
 .genmon_imagebutton {{
     background-color: transparent;
     border: none;
@@ -682,9 +683,12 @@ gtk-xft-rgba=rgb
     min-width: 26px;
     min-height: 26px;
     padding: 0;
-    margin: 2px 0;
+    margin: 2px 2px;
     color: {c['text_primary']};
     transition: background-color 150ms ease, color 150ms ease;
+}}
+#genmon-12 button {{
+    margin: 2px 0;
 }}
 
 /* Smooth native rounded right cap on Power launcher */
@@ -1259,8 +1263,9 @@ esac
     icon_theme = {a['icon_theme']}
     enable_recursive_icon_lookup = true
     max_icon_size = 36
-    mouse_left_click = close_current
-    mouse_right_click = close_all
+    mouse_left_click = do_action, close_current
+    mouse_right_click = close_current
+    mouse_middle_click = close_all
 
 [urgency_low]
     background = "#0E1016DD"
@@ -2289,6 +2294,423 @@ X-GNOME-Autostart-enabled=true
 """,
     )
     write(
+        home / ".local" / "bin" / "bt-status.sh",
+        f"""#!/bin/sh
+# Passive Bluetooth indicator for xfce4-genmon: hides when no adapter exists, never wakes off radios.
+HAS_BT=0
+for h in /sys/class/bluetooth/hci*; do
+    [ -e "$h" ] && {{ HAS_BT=1; break; }}
+done
+[ "$HAS_BT" = 1 ] || {{ printf '<txt></txt>\\n'; exit 0; }}
+
+BLOCKED=0
+for r in /sys/class/rfkill/rfkill*; do
+    [ "$(cat "$r/type" 2>/dev/null)" = bluetooth ] || continue
+    if [ "$(cat "$r/soft" 2>/dev/null)" = 1 ] || [ "$(cat "$r/hard" 2>/dev/null)" = 1 ]; then BLOCKED=1; fi
+done
+
+ICON="bluetooth-disabled-symbolic"
+TOOL="Bluetooth: off (click or Super+B)"
+if [ "$BLOCKED" = 0 ] && bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; then
+    ICON="bluetooth-active-symbolic"
+    CONN=$(bluetoothctl devices Connected 2>/dev/null | sed 's/^Device [^ ]* //' | paste -sd ', ' -)
+    if [ -n "$CONN" ]; then
+        TOOL="Bluetooth: $CONN"
+    else
+        TOOL="Bluetooth: on (click to connect)"
+    fi
+fi
+printf '<icon>%s</icon>\\n<iconclick>%s/.config/rofi/bluetooth-menu.sh</iconclick>\\n<tool>%s</tool>\\n' "$ICON" "{home}" "$TOOL"
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "bluetooth-menu.sh",
+        """#!/bin/sh
+# Frosted Noir Glass Rofi Bluetooth manager (on-demand radio, zero idle drain).
+refresh() { xfce4-panel --plugin-event=genmon-13:refresh:bool:true 2>/dev/null || true; }
+note() { notify-send -a "Bluetooth" "Bluetooth" "$1" 2>/dev/null || true; }
+
+HAS_BT=0
+for h in /sys/class/bluetooth/hci*; do
+    [ -e "$h" ] && { HAS_BT=1; break; }
+done
+if [ "$HAS_BT" = 0 ]; then
+    note "No Bluetooth adapter detected"
+    exit 0
+fi
+
+POWERED=0
+bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && POWERED=1
+
+if [ "$POWERED" = 1 ]; then
+    CONN_MACS=$(bluetoothctl devices Connected 2>/dev/null | awk '{print $2}')
+    DEVS=$(bluetoothctl devices 2>/dev/null | while read -r _ mac name; do
+        [ -n "$mac" ] || continue
+        mark="  "
+        printf '%s\\n' "$CONN_MACS" | grep -Fxq "$mac" && mark="✓ "
+        printf '%s%s  [%s]\\n' "$mark" "${name:-$mac}" "$mac"
+    done)
+    MENU=$(printf 'Disable Bluetooth\\nScan Devices (5s)\\n%s' "$DEVS" | sed '/^$/d')
+else
+    MENU="Enable Bluetooth"
+fi
+
+CHOSEN=$(printf '%s\\n' "$MENU" | rofi -dmenu -i -p "Bluetooth" \
+    -theme-str 'window { width: 420px; } listview { columns: 1; lines: 8; } entry { placeholder: "Search devices..."; }')
+[ -z "$CHOSEN" ] && exit 0
+
+case "$CHOSEN" in
+    "Enable Bluetooth")
+        rfkill unblock bluetooth 2>/dev/null || true
+        sleep 0.3
+        bluetoothctl power on >/dev/null 2>&1 && note "Bluetooth enabled" || note "Failed to enable Bluetooth"
+        refresh
+        ;;
+    "Disable Bluetooth")
+        bluetoothctl power off >/dev/null 2>&1 || true
+        rfkill block bluetooth 2>/dev/null || true
+        note "Bluetooth disabled"
+        refresh
+        ;;
+    "Scan Devices (5s)")
+        note "Scanning for nearby devices (5s)..."
+        bluetoothctl --timeout 5 scan on >/dev/null 2>&1 || true
+        exec "$0"
+        ;;
+    *)
+        MAC=$(printf '%s' "$CHOSEN" | sed -n 's/.*\\[\\([0-9A-Fa-f:]*\\)\\]$/\\1/p')
+        [ -n "$MAC" ] || exit 0
+        NAME=$(printf '%s' "$CHOSEN" | sed -E 's/^(✓ |  )//; s/[[:space:]]+\\[[0-9A-Fa-f:]+\\]$//')
+        if printf '%s' "$CHOSEN" | grep -q '^✓ '; then
+            bluetoothctl disconnect "$MAC" >/dev/null 2>&1 && note "Disconnected: $NAME" || note "Failed to disconnect $NAME"
+        else
+            bluetoothctl pair "$MAC" >/dev/null 2>&1 || true
+            bluetoothctl trust "$MAC" >/dev/null 2>&1 || true
+            bluetoothctl connect "$MAC" >/dev/null 2>&1 && note "Connected: $NAME" || note "Failed to connect $NAME"
+        fi
+        refresh
+        ;;
+esac
+""",
+        mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "dnd-status.sh",
+        f"""#!/bin/sh
+# Dunst Do-Not-Disturb indicator for xfce4-genmon.
+if [ "$(dunstctl is-paused 2>/dev/null)" = "true" ]; then
+    WAIT=$(dunstctl count waiting 2>/dev/null || echo 0)
+    ICON="notifications-disabled-symbolic"
+    TOOL="Do Not Disturb: ON ($WAIT waiting) · click or Super+N"
+else
+    ICON="notifications-symbolic"
+    TOOL="Notifications: Active · click or Super+N for DND"
+fi
+printf '<icon>%s</icon>\\n<iconclick>%s/.local/bin/dnd-toggle.sh</iconclick>\\n<tool>%s</tool>\\n' "$ICON" "{home}" "$TOOL"
+""",
+        mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "dnd-toggle.sh",
+        """#!/bin/sh
+# Toggle Dunst Do-Not-Disturb and refresh panel pill immediately.
+dunstctl set-paused toggle 2>/dev/null || true
+xfce4-panel --plugin-event=genmon-14:refresh:bool:true 2>/dev/null || true
+""",
+        mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "noir-osd.sh",
+        """#!/bin/sh
+# Unified monochrome Dunst progress-bar OSD for volume (5% step, 100% cap), mic mute & brightness.
+osd() {
+    notify-send -a "OSD" -u low -t 1500 \
+        -h string:x-dunst-stack-tag:osd -h "int:value:$1" -i "$2" "$3" 2>/dev/null || true
+}
+
+vol_show() {
+    out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || return
+    pct=$(printf '%s' "$out" | awk '{printf "%d", $2 * 100 + 0.5}')
+    case "$out" in
+        *MUTED*) osd 0 "audio-volume-muted-symbolic" "Volume  Muted" ;;
+        *)
+            if [ "$pct" -ge 66 ]; then ic="audio-volume-high-symbolic"
+            elif [ "$pct" -ge 33 ]; then ic="audio-volume-medium-symbolic"
+            elif [ "$pct" -gt 0 ]; then ic="audio-volume-low-symbolic"
+            else ic="audio-volume-muted-symbolic"
+            fi
+            osd "$pct" "$ic" "Volume  ${pct}%"
+            ;;
+    esac
+}
+
+case "${1:-}" in
+    vol-up)
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null
+        wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ 2>/dev/null
+        vol_show
+        ;;
+    vol-down)
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null
+        wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- 2>/dev/null
+        vol_show
+        ;;
+    vol-mute)
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle 2>/dev/null
+        vol_show
+        ;;
+    mic-mute)
+        wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle 2>/dev/null
+        out=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || true)
+        case "$out" in
+            *MUTED*) osd 0 "microphone-sensitivity-muted-symbolic" "Microphone  Muted" ;;
+            *)       osd 100 "microphone-sensitivity-high-symbolic" "Microphone  Live" ;;
+        esac
+        ;;
+    bright-up|bright-down)
+        [ "$1" = "bright-up" ] && brightnessctl -q set 5%+ 2>/dev/null || brightnessctl -q set 5%- 2>/dev/null
+        pct=$(brightnessctl -m 2>/dev/null | head -n1 | cut -d, -f4 | tr -d '%')
+        [ -n "$pct" ] && osd "$pct" "display-brightness-symbolic" "Brightness  ${pct}%"
+        ;;
+    *)
+        printf 'usage: %s {vol-up|vol-down|vol-mute|mic-mute|bright-up|bright-down}\\n' "$0" >&2
+        exit 2
+        ;;
+esac
+""",
+        mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "noir-set-wallpaper.sh",
+        f"""#!/bin/sh
+# Apply wallpaper across every output/workspace, save choice, and sync LightDM greeter.
+[ -n "${{1:-}}" ] && [ -f "$1" ] || exit 1
+IMG=$(realpath -e -- "$1" 2>/dev/null) || exit 1
+
+mkdir -p "{home}/.config/noir-glass"
+printf '%s\\n' "$IMG" > "{home}/.config/noir-glass/current-wallpaper"
+
+MONS="monitor0"
+for o in $(xrandr --query 2>/dev/null | awk '/ connected/{{print $1}}'); do MONS="$MONS monitor${{o}}"; done
+for m in $MONS; do
+    for w in 0 1 2 3; do
+        xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${{m}}/workspace${{w}}/last-image" -n -t string -s "$IMG" 2>/dev/null || true
+        xfconf-query -c xfce4-desktop -p "/backdrop/screen0/${{m}}/workspace${{w}}/image-style" -n -t int -s 5 2>/dev/null || true
+    done
+done
+xfdesktop --reload 2>/dev/null || true
+
+# Best-effort LightDM greeter sync via validated wheel sudoers helper
+sudo -n /usr/local/bin/noir-set-greeter-bg "$IMG" >/dev/null 2>&1 || true
+notify-send -a "Wallpaper" -i "$IMG" "Wallpaper updated" "$(basename "$IMG")" 2>/dev/null || true
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "wallpaper-menu.sh",
+        f"""#!/bin/sh
+# Visual Noir Glass Rofi wallpaper thumbnail grid (/usr/share/backgrounds + ~/Pictures/Wallpapers).
+FILES=$(find /usr/share/backgrounds "{home}/Pictures/Wallpapers" -maxdepth 2 -type f \\
+    ! -name '.*' \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) 2>/dev/null | sort)
+if [ -z "$FILES" ]; then
+    notify-send -a "Wallpaper" "No wallpapers found" "Add images to ~/Pictures/Wallpapers" 2>/dev/null || true
+    exit 0
+fi
+
+IDX=$(printf '%s\\n' "$FILES" | awk -F/ '{{printf "%s\\0icon\\x1f%s\\n", $NF, $0}}' | \\
+    rofi -dmenu -i -show-icons -format i -p "Wallpaper" \\
+    -theme-str 'window {{ width: 780px; }} listview {{ columns: 3; lines: 2; spacing: 10px; }} element {{ orientation: vertical; padding: 10px; spacing: 8px; }} element-icon {{ size: 160px; }} element-text {{ horizontal-align: 0.5; }} entry {{ placeholder: "Search wallpapers..."; }}')
+[ -n "$IDX" ] || exit 0
+
+CHOSEN=$(printf '%s\\n' "$FILES" | sed -n "$(( IDX + 1 ))p")
+[ -n "$CHOSEN" ] && exec "{home}/.local/bin/noir-set-wallpaper.sh" "$CHOSEN"
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "screenshot-menu.sh",
+        f"""#!/bin/sh
+# Frosted Noir Glass 4-mode screenshot picker (Print key).
+CHOSEN=$(printf 'Region\\nActive Window\\nFullscreen\\nFullscreen (3s Delay)' | \\
+    rofi -dmenu -i -p "Screenshot" \\
+    -theme-str 'window {{ width: 320px; }} listview {{ columns: 1; lines: 4; }} entry {{ placeholder: "Capture mode..."; }}')
+[ -n "$CHOSEN" ] || exit 0
+# Let Rofi unmap before capturing fullscreen/window
+sleep 0.25
+case "$CHOSEN" in
+    "Region")                 exec "{home}/.local/bin/screenshot-region.sh" region ;;
+    "Active Window")          exec "{home}/.local/bin/screenshot-region.sh" window ;;
+    "Fullscreen")             exec "{home}/.local/bin/screenshot-region.sh" full ;;
+    "Fullscreen (3s Delay)")  exec "{home}/.local/bin/screenshot-region.sh" delay ;;
+esac
+""",
+        mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "noir-find-here.sh",
+        """#!/bin/sh
+# Fast interactive folder search for Thunar (fd + fzf, Ctrl+G switches to ripgrep content search).
+if command -v fd >/dev/null 2>&1; then
+    LIST_CMD="fd --hidden --follow --exclude .git"
+else
+    LIST_CMD="find . -maxdepth 6 -not -path '*/.git/*'"
+fi
+
+SEL=$($LIST_CMD 2>/dev/null | fzf \
+    --prompt="Find > " \
+    --header="Enter: open  |  Ctrl+G: grep file contents  |  Ctrl+F: filenames" \
+    --bind "ctrl-g:change-prompt(Grep > )+reload(rg --line-number --no-heading --smart-case --color=never '' 2>/dev/null || true)" \
+    --bind "ctrl-f:change-prompt(Find > )+reload($LIST_CMD 2>/dev/null)")
+[ -n "$SEL" ] || exit 0
+
+TARGET="$SEL"
+[ -e "$TARGET" ] || TARGET="${SEL%%:*}"
+[ -e "$TARGET" ] && nohup xdg-open "$TARGET" >/dev/null 2>&1 </dev/null &
+sleep 0.2
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "Thunar" / "uca.xml",
+        f"""<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<submenu></submenu>
+	<unique-id>1700000000000001-1</unique-id>
+	<command>xfce4-terminal --working-directory=%f</command>
+	<description>Open translucent terminal in this folder</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>system-search</icon>
+	<name>Find in Folder</name>
+	<submenu></submenu>
+	<unique-id>1700000000000002-2</unique-id>
+	<command>xfce4-terminal -T &quot;Find in Folder&quot; --working-directory=%f -x {home}/.local/bin/noir-find-here.sh</command>
+	<description>Fuzzy-find filenames or grep contents (fd/rg + fzf)</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>drive-harddisk</icon>
+	<name>Disk Usage (ncdu)</name>
+	<submenu></submenu>
+	<unique-id>1700000000000003-3</unique-id>
+	<command>xfce4-terminal -T &quot;Disk Usage&quot; -x ncdu %f</command>
+	<description>Inspect folder disk usage in terminal</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>edit-copy</icon>
+	<name>Copy Path</name>
+	<submenu></submenu>
+	<unique-id>1700000000000004-4</unique-id>
+	<command>sh -c &apos;printf &quot;%s&quot; &quot;$1&quot; | xclip -selection clipboard &amp;&amp; notify-send -a &quot;Thunar&quot; &quot;Path copied&quot; &quot;$1&quot;&apos; _ %f</command>
+	<description>Copy full file or folder path to clipboard</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>preferences-desktop-wallpaper</icon>
+	<name>Set as Wallpaper</name>
+	<submenu></submenu>
+	<unique-id>1700000000000005-5</unique-id>
+	<command>{home}/.local/bin/noir-set-wallpaper.sh %f</command>
+	<description>Apply image to desktop and LightDM greeter</description>
+	<range></range>
+	<patterns>*</patterns>
+	<image-files/>
+</action>
+<action>
+	<icon>security-high</icon>
+	<name>SHA256 Checksum</name>
+	<submenu></submenu>
+	<unique-id>1700000000000006-6</unique-id>
+	<command>sh -c &apos;h=$(sha256sum &quot;$1&quot; | awk &quot;{{print \\$1}}&quot;); printf &quot;%s&quot; &quot;$h&quot; | xclip -selection clipboard; notify-send -a &quot;SHA256&quot; &quot;$(basename &quot;$1&quot;)&quot; &quot;$h (copied)&quot;&apos; _ %f</command>
+	<description>Compute SHA256 digest and copy to clipboard</description>
+	<range></range>
+	<patterns>*</patterns>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>system-file-manager</icon>
+	<name>Open Folder as Root</name>
+	<submenu></submenu>
+	<unique-id>1700000000000007-7</unique-id>
+	<command>pkexec thunar %f</command>
+	<description>Open folder with elevated privileges</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>accessories-text-editor</icon>
+	<name>Edit as Root</name>
+	<submenu></submenu>
+	<unique-id>1700000000000008-8</unique-id>
+	<command>pkexec mousepad %f</command>
+	<description>Edit text or config file with elevated privileges</description>
+	<range></range>
+	<patterns>*</patterns>
+	<text-files/>
+</action>
+</actions>
+""",
+    )
+    write(
+        cfg / "mimeapps.list",
+        """[Default Applications]
+inode/directory=thunar.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+text/html=firefox.desktop
+application/pdf=firefox.desktop
+text/plain=org.xfce.mousepad.desktop
+application/json=org.xfce.mousepad.desktop
+application/x-shellscript=org.xfce.mousepad.desktop
+image/png=org.xfce.ristretto.desktop
+image/jpeg=org.xfce.ristretto.desktop
+image/webp=org.xfce.ristretto.desktop
+image/gif=org.xfce.ristretto.desktop
+video/mp4=mpv.desktop
+video/x-matroska=mpv.desktop
+video/webm=mpv.desktop
+audio/mpeg=mpv.desktop
+audio/flac=mpv.desktop
+audio/ogg=mpv.desktop
+application/zip=xarchiver.desktop
+application/x-7z-compressed=xarchiver.desktop
+application/vnd.rar=xarchiver.desktop
+application/x-rar=xarchiver.desktop
+application/gzip=xarchiver.desktop
+application/x-tar=xarchiver.desktop
+application/x-compressed-tar=xarchiver.desktop
+application/x-xz-compressed-tar=xarchiver.desktop
+application/x-bzip-compressed-tar=xarchiver.desktop
+application/zstd=xarchiver.desktop
+application/x-zstd-compressed-tar=xarchiver.desktop
+""",
+    )
+    write(
         home / ".local" / "bin" / "noir-glass-display-sync.sh",
         f"""#!/bin/sh
 # Sync resolution-dependent panel anchors and per-output wallpapers on login & display resize.
@@ -2296,6 +2718,10 @@ command -v xrandr >/dev/null 2>&1 || exit 0
 command -v xfconf-query >/dev/null 2>&1 || exit 0
 
 WALLPAPER="{a['wallpapers']['primary']['file']}"
+if [ -r "{home}/.config/noir-glass/current-wallpaper" ]; then
+    SAVED=$(head -n1 "{home}/.config/noir-glass/current-wallpaper" 2>/dev/null || true)
+    [ -n "$SAVED" ] && [ -f "$SAVED" ] && WALLPAPER="$SAVED"
+fi
 SCR_W=$(xrandr --current 2>/dev/null | sed -n 's/.*current \\([0-9]*\\) x [0-9]*.*/\\1/p' | head -n1)
 if [ -n "$SCR_W" ] && [ "$SCR_W" -gt 0 ] 2>/dev/null; then
     MID_POS="p=9;x=$(( SCR_W / 2 ));y=0"
@@ -2335,17 +2761,26 @@ X-GNOME-Autostart-enabled=true
     write(
         home / ".local" / "bin" / "auto-compositor.sh",
         """#!/bin/sh
-# Event-driven XFWM4 compositor toggle (0% idle CPU): OFF while a fullscreen game has focus,
-# ON for everything else (Alt+Tab, Super+D, close). Also re-syncs layout on screen resize.
+# Event-driven XFWM4 compositor + DND toggle (0% idle CPU): disables compositing & pauses Dunst
+# while a fullscreen game has focus, restoring both on Alt+Tab/Super+D/exit, plus layout re-sync on resize.
 # shortcut: fullscreen windows with _NET_WM_BYPASS_COMPOSITOR=1 or a known game WM_CLASS; add patterns below if a game misses both.
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/auto-compositor.pid"
+DND_FLAG="${XDG_RUNTIME_DIR:-/tmp}/auto-compositor.dnd"
 if [ -r "$PIDFILE" ] && [ "$(cat "$PIDFILE")" != "$$" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
     exit 0
 fi
 echo $$ > "$PIDFILE"
+restore_dnd() {
+    if [ -e "$DND_FLAG" ]; then
+        rm -f "$DND_FLAG"
+        dunstctl set-paused false 2>/dev/null || true
+        xfce4-panel --plugin-event=genmon-14:refresh:bool:true 2>/dev/null || true
+    fi
+}
 cleanup() {
     pkill -P $$ -x xprop 2>/dev/null
     xfconf-query -c xfwm4 -p /general/use_compositing -s true 2>/dev/null
+    restore_dnd
     rm -f "$PIDFILE"
 }
 trap cleanup EXIT
@@ -2391,6 +2826,14 @@ xprop -spy -root _NET_ACTIVE_WINDOW _NET_CLIENT_LIST_STACKING _NET_SHOWING_DESKT
     fi
     if [ "$WANT" != "$STATE" ]; then
         xfconf-query -c xfwm4 -p /general/use_compositing -s "$WANT" 2>/dev/null
+        if [ "$WANT" = "false" ]; then
+            if [ "$(dunstctl is-paused 2>/dev/null)" = "false" ]; then
+                dunstctl set-paused true 2>/dev/null && : > "$DND_FLAG"
+                xfce4-panel --plugin-event=genmon-14:refresh:bool:true 2>/dev/null || true
+            fi
+        else
+            restore_dnd
+        fi
         STATE="$WANT"
     fi
 done

@@ -13,7 +13,7 @@ resolve_target_user
 log "Module 40: Installing Noir Glass OS (Stealth Monochrome) rice packages & assets..."
 
 xbps_install \
-    rofi dunst starship fish-shell conky cava playerctl xcape wmctrl xdotool \
+    rofi dunst libnotify starship fish-shell conky cava playerctl xcape wmctrl xdotool \
     maim xclip qt5ct qt6ct \
     papirus-icon-theme papirus-folders adwaita-icon-theme \
     font-inter font-firacode nerd-fonts-symbols-ttf noto-fonts-ttf dejavu-fonts-ttf
@@ -57,14 +57,17 @@ fi
 
 # Install single-source-of-truth Noir Glass theme engine + screenshot helper
 log "Installing Noir Glass theme engine into ${TARGET_HOME}/.config/noir-glass/..."
-install_file "${REPO_ROOT}/rice/theme-tokens.json"     "${TARGET_HOME}/.config/noir-glass/theme-tokens.json" 0644
-install_file "${REPO_ROOT}/rice/base-dark.css"         "${TARGET_HOME}/.config/noir-glass/base-dark.css"     0644
-install_file "${REPO_ROOT}/rice/apply-theme.py"        "${TARGET_HOME}/.config/noir-glass/apply-theme.py"    0755
-install_file "${REPO_ROOT}/scripts/screenshot-region.sh" "${TARGET_HOME}/.local/bin/screenshot-region.sh"    0755
+install_file "${REPO_ROOT}/rice/theme-tokens.json"       "${TARGET_HOME}/.config/noir-glass/theme-tokens.json" 0644
+install_file "${REPO_ROOT}/rice/base-dark.css"           "${TARGET_HOME}/.config/noir-glass/base-dark.css"     0644
+install_file "${REPO_ROOT}/rice/apply-theme.py"          "${TARGET_HOME}/.config/noir-glass/apply-theme.py"    0755
+install_file "${REPO_ROOT}/scripts/screenshot-region.sh" "${TARGET_HOME}/.local/bin/screenshot-region.sh"      0755
+install_file "${REPO_ROOT}/scripts/noir-set-greeter-bg"  "/usr/local/bin/noir-set-greeter-bg"                  0755
+install_file "${REPO_ROOT}/configs/sudoers/noir-greeter-bg" "/etc/sudoers.d/zz-noir-greeter-bg"                0440
 
 if [ "${DRY_RUN}" = "1" ]; then
     info "[dry-run] run apply-theme.py -> /usr/share/themes/Noir-Glass + user configs"
 else
+    visudo -cf /etc/sudoers.d/zz-noir-greeter-bg >/dev/null 2>&1 || err "Invalid sudoers file: /etc/sudoers.d/zz-noir-greeter-bg"
     python3 "${TARGET_HOME}/.config/noir-glass/apply-theme.py" \
         --tokens "${TARGET_HOME}/.config/noir-glass/theme-tokens.json" \
         --home "${TARGET_HOME}" \
@@ -82,7 +85,7 @@ else
         chsh -s /usr/bin/fish "${TARGET_USER}"
     fi
 
-    mkdir -p "${TARGET_HOME}/.config/autostart" "${TARGET_HOME}/Pictures/Screenshots"
+    mkdir -p "${TARGET_HOME}/.config/autostart" "${TARGET_HOME}/Pictures/Screenshots" "${TARGET_HOME}/Pictures/Wallpapers"
 
     # Remove files left behind by earlier versions of this rice
     rm -f "${TARGET_HOME}/.local/bin/start-clipman.sh" "${TARGET_HOME}/.local/bin/start-nm-applet.sh"
@@ -171,8 +174,8 @@ xfconf-query -c xfce4-panel -p /panels -n -t int -t int -t int -s 1 -s 2 -s 3
 xfconf-query -c xfce4-panel -p /panels/dark-mode -n -t bool -s true
 
 # Panel 1 (Top-Left: Void launcher + Docklike + Workspaces), Panel 2 (Dead-Center: Clock),
-# Panel 3 (Top-Right: Clipboard + App Systray | Wi-Fi + Volume + Battery + Power)
-for spec in "1:p=6;x=0;y=0:1 2 4" "2:p=9;x=${MID_X};y=0:9" "3:p=2;x=${RIGHT_X};y=0:11 6 12 7 8 10"; do
+# Panel 3 (Top-Right: Clipboard + App Systray | Wi-Fi + Bluetooth + DND + Volume + Battery + Power)
+for spec in "1:p=6;x=0;y=0:1 2 4" "2:p=9;x=${MID_X};y=0:9" "3:p=2;x=${RIGHT_X};y=0:11 6 12 13 14 7 8 10"; do
     n="${spec%%:*}"; rest="${spec#*:}"; pos="${rest%%:*}"; ids="${rest#*:}"
     P="/panels/panel-${n}"
     xfconf-query -c xfce4-panel -p "${P}/background-style" -n -t int -s 1
@@ -214,7 +217,7 @@ xfconf-query -c xfce4-panel -p /plugins/plugin-6/square-icons -n -t bool -s fals
 xfconf-query -c xfce4-panel -p /plugins/plugin-6/symbolic-icons -n -t bool -s true
 
 xfconf-query -c xfce4-panel -p /plugins/plugin-7 -n -t string -s "pulseaudio"
-xfconf-query -c xfce4-panel -p /plugins/plugin-7/enable-keyboard-shortcuts -n -t bool -s true
+xfconf-query -c xfce4-panel -p /plugins/plugin-7/enable-keyboard-shortcuts -n -t bool -s false
 xfconf-query -c xfce4-panel -p /plugins/plugin-7/rec-indicator-persistent -n -t bool -s false
 
 xfconf-query -c xfce4-panel -p /plugins/plugin-8 -n -t string -s "power-manager-plugin"
@@ -239,7 +242,21 @@ xfconf-query -c xfce4-panel -p /plugins/plugin-12/use-label -n -t bool -s false
 xfconf-query -c xfce4-panel -p /plugins/plugin-12/update-period -n -t int -s 5000
 xfconf-query -c xfce4-panel -p /plugins/plugin-12/enable-single-row -n -t bool -s true
 
-for n in 13 14 15 16 17 18; do
+xfconf-query -c xfce4-panel -p /plugins/plugin-13 -r -R 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /plugins/plugin-13 -n -t string -s "genmon"
+xfconf-query -c xfce4-panel -p /plugins/plugin-13/command -n -t string -s "$HOME/.local/bin/bt-status.sh"
+xfconf-query -c xfce4-panel -p /plugins/plugin-13/use-label -n -t bool -s false
+xfconf-query -c xfce4-panel -p /plugins/plugin-13/update-period -n -t int -s 5000
+xfconf-query -c xfce4-panel -p /plugins/plugin-13/enable-single-row -n -t bool -s true
+
+xfconf-query -c xfce4-panel -p /plugins/plugin-14 -r -R 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /plugins/plugin-14 -n -t string -s "genmon"
+xfconf-query -c xfce4-panel -p /plugins/plugin-14/command -n -t string -s "$HOME/.local/bin/dnd-status.sh"
+xfconf-query -c xfce4-panel -p /plugins/plugin-14/use-label -n -t bool -s false
+xfconf-query -c xfce4-panel -p /plugins/plugin-14/update-period -n -t int -s 5000
+xfconf-query -c xfce4-panel -p /plugins/plugin-14/enable-single-row -n -t bool -s true
+
+for n in 15 16 17 18; do
     xfconf-query -c xfce4-panel -p "/plugins/plugin-${n}" -r -R 2>/dev/null || true
 done
 
@@ -291,11 +308,22 @@ xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>e" -n -t st
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>v" -n -t string -s "xfce4-popup-clipman"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>t" -n -t string -s "/usr/local/bin/thermal-profile menu"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>x" -n -t string -s "$HOME/.config/rofi/powermenu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>b" -n -t string -s "$HOME/.config/rofi/bluetooth-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>w" -n -t string -s "$HOME/.config/rofi/wallpaper-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>n" -n -t string -s "$HOME/.local/bin/dnd-toggle.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>n" -n -t string -s "dunstctl history-pop"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/Print" -n -t string -s "$HOME/.config/rofi/screenshot-menu.sh"
 xfconf-query -c xfce4-panel -p /plugins/clipman/settings/save-on-quit -n -t bool -s true
 xfconf-query -c xfce4-panel -p /plugins/clipman/settings/max-texts-in-history -n -t uint -s 30
 xfconf-query -c xfce4-panel -p /plugins/clipman/settings/add-primary-clipboard -n -t bool -s false
 xfconf-query -c xfce4-panel -p /plugins/clipman/settings/history-ignore-primary-clipboard -n -t bool -s true
-xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>s" -n -t string -s "$HOME/.local/bin/screenshot-region.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>s" -n -t string -s "$HOME/.local/bin/screenshot-region.sh region"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioRaiseVolume" -n -t string -s "$HOME/.local/bin/noir-osd.sh vol-up"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioLowerVolume" -n -t string -s "$HOME/.local/bin/noir-osd.sh vol-down"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioMute" -n -t string -s "$HOME/.local/bin/noir-osd.sh vol-mute"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioMicMute" -n -t string -s "$HOME/.local/bin/noir-osd.sh mic-mute"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86MonBrightnessUp" -n -t string -s "$HOME/.local/bin/noir-osd.sh bright-up"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86MonBrightnessDown" -n -t string -s "$HOME/.local/bin/noir-osd.sh bright-down"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>d" -n -t string -s "show_desktop_key"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>q" -n -t string -s "close_window_key"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>Left" -n -t string -s "tile_left_key"

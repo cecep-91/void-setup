@@ -13,7 +13,7 @@ log "Module 10: Installing base system, audio, networking, power, logging & secu
 
 xbps_install \
     dbus elogind polkit curl tar xz nano btop fastfetch pciutils \
-    NetworkManager network-manager-applet iw iproute2 lsof \
+    NetworkManager network-manager-applet iw iproute2 lsof bluez \
     pipewire wireplumber alsa-pipewire rtkit \
     tlp tlp-rdw \
     chrony zramen socklog-void cronie ufw os-prober btrfs-progs
@@ -66,6 +66,7 @@ install_file "${REPO_ROOT}/configs/sudoers/thermal-profile"       "/etc/sudoers.
 install_file "${REPO_ROOT}/configs/elogind/20-thermal-profile.sh" "/etc/elogind/system-sleep/20-thermal-profile.sh" 0755
 install_file "${REPO_ROOT}/configs/elogind/20-thermal-profile.sh" "/etc/zzz.d/resume/60-thermal-profile.sh"         0755
 enable_service tlp
+enable_service bluetoothd
 [ "$VENDOR" = "intel" ] && enable_service thermald
 
 if [ "${DRY_RUN}" != "1" ]; then
@@ -94,7 +95,7 @@ CONF
 /usr/bin/fstrim -av
 CONF
     chmod 755 /etc/cron.weekly/fstrim
-    usermod -aG socklog "${TARGET_USER}" 2>/dev/null || true
+    usermod -aG socklog,bluetooth "${TARGET_USER}" 2>/dev/null || true
 
     # Add noatime to ext4 root & boot mounts in /etc/fstab (idempotent)
     cp -n /etc/fstab /etc/fstab.bak 2>/dev/null || true

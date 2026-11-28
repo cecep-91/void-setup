@@ -113,25 +113,29 @@ void-noir-glass/
 │   │   └── 20-wifi-perf.conf                # Disable Wi-Fi powersave (wifi.powersave=2) & MAC scan thrashing
 │   ├── pipewire/51-disable-suspension.conf  # Zero idle suspend delay on alsa_input.* (mic) and alsa_output.* (DAC)
 │   ├── ssh/99-hardening.conf                # Key-only SSH auth (only installed when authorized_keys is verified non-empty)
-│   ├── sudoers/thermal-profile              # Passwordless wheel allowlist for thermal-profile subcommands
+│   ├── sudoers/
+│   │   ├── noir-greeter-bg                  # Passwordless wheel allowlist for validated LightDM wallpaper sync helper
+│   │   └── thermal-profile                  # Passwordless wheel allowlist for thermal-profile subcommands
 │   ├── sysctl/99-gaming.conf                # vm.max_map_count, swappiness=10, fq_codel+BBR, watchdogs off
 │   ├── tlp/
 │   │   ├── 01-wifi.conf                     # Disable Wi-Fi powersave + denylist Wi-Fi/NIC PCIe runtime PM
-│   │   ├── 02-bluetooth.conf                # Soft-block unused Bluetooth radio on startup
+│   │   ├── 02-bluetooth.conf                # Keep Bluetooth radio off at boot (enabled on demand via panel pill / Super+B)
 │   │   ├── 03-nvidia-rtd3.conf              # RUNTIME_PM_ON_AC/BAT=auto so NVIDIA RTX GPU enters 0W D3cold on AC & battery
 │   │   └── 04-audio-perf.conf               # USB audio exclusion + HDA runtime PM config paired with udev 82-audio-perf
-│   └── udev/
-│       ├── 60-schedulers.rules              # Low-latency I/O schedulers: kyber (NVMe/SSD), bfq (HDD/SD)
-│       ├── 80-nvidia-pm.rules               # Dynamic PCI runtime PM control for NVIDIA VGA/3D/HDMI audio functions
-│       ├── 81-net-pm.rules                  # Pin all PCIe Wi-Fi & Ethernet controllers to power/control=on
-│       └── 82-audio-perf.rules              # Pin non-NVIDIA HDA audio controllers & codecs to power/control=on (never blocks dGPU D3cold)
+│   ├── udev/
+│   │   ├── 60-schedulers.rules              # Low-latency I/O schedulers: kyber (NVMe/SSD), bfq (HDD/SD)
+│   │   ├── 80-nvidia-pm.rules               # Dynamic PCI runtime PM control for NVIDIA VGA/3D/HDMI audio functions
+│   │   ├── 81-net-pm.rules                  # Pin all PCIe Wi-Fi & Ethernet controllers to power/control=on
+│   │   └── 82-audio-perf.rules              # Pin non-NVIDIA HDA audio controllers & codecs to power/control=on (never blocks dGPU D3cold)
+│   └── xorg/30-input-libinput.conf          # Touchpad tap-to-click/natural-scroll/DWT + flat accel for external gaming mice
 ├── rice/
 │   ├── theme-tokens.json                    # Single source of truth for palette, typography, radii, icon sizes & wallpapers
 │   ├── base-dark.css                        # Cached dark GTK3 CSS base (zero external Arc-Theme runtime build deps)
-│   └── apply-theme.py                       # Generates Noir-Glass GTK3/XFWM4, GTK4, Qt5/6, Rofi, Dunst, Conky/Cava, Fish, Starship & LightDM
+│   └── apply-theme.py                       # Generates Noir-Glass GTK3/XFWM4, GTK4, Qt5/6, Rofi, Dunst, Conky/Cava, Thunar & LightDM
 ├── scripts/
+│   ├── noir-set-greeter-bg                  # Validated root helper syncing LightDM greeter background (copies user images cleanly)
 │   ├── prime-run                            # NVIDIA PRIME offload launcher + NVAPI + shader cache + frame rate hint
-│   ├── screenshot-region.sh                 # Interactive maim selection -> ~/Pictures/Screenshots + clipboard + toast
+│   ├── screenshot-region.sh                 # maim capture (region|window|full|delay) -> ~/Pictures/Screenshots + clipboard + clickable toast
 │   ├── setup-gaming-display.sh              # Dynamic native-Hz 4:3 stretched panel-fitter modes for CS2/competitive FPS
 │   └── thermal-profile                      # CPU RAPL/TCC/EPP + ACPI platform + NVIDIA clock limiter (CLI + Rofi)
 └── assets/                                  # Verified production screenshots rendered in this README
@@ -150,13 +154,13 @@ void-noir-glass/
 
 1. **[`modules/00-repos.sh`](modules/00-repos.sh):** Installs `void-repo-nonfree`, `void-repo-multilib`, and `void-repo-multilib-nonfree`, rewrites `/etc/xbps.d/*repository*.conf` to the selected Void CDN mirror (`https://repo-fastly.voidlinux.org` by default), and refreshes repository indexes.
 2. **[`modules/10-base.sh`](modules/10-base.sh):** Installs core daemons and universal hardware tunings so **every** machine (even without NVIDIA or gaming) receives them:
-   - `dbus`, `elogind`, `polkit`, `NetworkManager`, `iw`, `iproute2`, `lsof`, `tlp`, `chrony`, `zramen` (50% ZSTD RAM swap), `socklog-void`, `cronie` + weekly `fstrim`, `noatime` on ext4 `/` & `/boot`, `ufw` (idempotent default-deny + rate-limited SSH `22/tcp`), `os-prober` in GRUB, and guarded key-only SSH hardening.
+   - `dbus`, `elogind`, `polkit`, `NetworkManager`, `iw`, `iproute2`, `lsof`, `bluez` (`bluetoothd` enabled with radio off on boot for zero drain until toggled on), `tlp`, `chrony`, `zramen` (50% ZSTD RAM swap), `socklog-void`, `cronie` + weekly `fstrim`, `noatime` on ext4 `/` & `/boot`, `ufw` (idempotent default-deny + rate-limited SSH `22/tcp`), `os-prober` in GRUB, and guarded key-only SSH hardening.
    - Configures PipeWire + WirePlumber (`10-wireplumber.conf`, `20-pipewire-pulse.conf`, ALSA bridges, `/etc/xdg/autostart/pipewire.desktop`, and `51-disable-suspension.conf` so mic/DAC streams never idle-sleep).
    - Deploys low-latency Wi-Fi (`dns.conf`, `20-wifi-perf.conf`, `iwlwifi-perf.conf`, `81-net-pm.rules`), full-performance audio (`04-audio-perf.conf`, `82-audio-perf.rules`), and `/usr/local/bin/thermal-profile` + passwordless wheel sudoers (`/etc/sudoers.d/zz-thermal-profile`) + boot (`rc.local`) and sleep-resume hooks.
    - Enables `intel-ucode` + `thermald` on Intel CPUs or `linux-firmware-amd` on AMD CPUs.
-3. **[`modules/20-desktop.sh`](modules/20-desktop.sh):** Installs minimal `xorg`, auto-detected Intel (`intel-media-driver` + `mesa-vulkan-intel`) and/or AMD (`mesa-vulkan-radeon` + `mesa-vaapi` + `mesa-vdpau`) drivers, auto-detected QEMU/KVM `spice-vdagent` (`spice-vdagentd`) for automatic VM resize and clipboard sharing, minimal XFCE 4.20 (`xfwm4`, `xfce4-session`, `xfce4-panel`, `xfce4-settings`, `xfdesktop`, `xfconf`, `Thunar`, `xfce4-docklike-plugin`, `xfce4-pulseaudio-plugin`, `xfce4-clipman-plugin`, `xfce4-genmon-plugin`, `xfce4-power-manager`, `xfce-polkit`), `lightdm` + `lightdm-gtk-greeter`, `gvfs` (`mtp`/`smb`/`ntfs-3g`), `tumbler`, `xdg-desktop-portal-gtk`, `firefox`, `xfce4-terminal`, `pavucontrol`, `mpv`, `ristretto`, `mousepad`, `xarchiver`/`7zip`, plus automatic `dm-tool lock` before lid-close/suspend (`/etc/elogind/system-sleep/10-lock.sh`) and `run_xfconf_session` pre-seeding even on fresh TTY installs.
+3. **[`modules/20-desktop.sh`](modules/20-desktop.sh):** Installs minimal `xorg`, auto-detected Intel (`intel-media-driver` + `mesa-vulkan-intel`) and/or AMD (`mesa-vulkan-radeon` + `mesa-vaapi` + `mesa-vdpau`) drivers, auto-detected QEMU/KVM `spice-vdagent` (`spice-vdagentd`), `30-input-libinput.conf` (touchpad tap-to-click/natural-scroll/DWT + flat mouse acceleration), minimal XFCE 4.20 + `Thunar` plugins (`thunar-archive-plugin`, `thunar-volman`, `thunar-media-tags-plugin`), `lightdm`, `gvfs`/`tumbler`/`xdg-user-dirs`, `brightnessctl` (+ `video` group), `firefox`, `xfce4-terminal`, `pavucontrol`, `mpv`, `ristretto`, `mousepad`, full archive backends (`xarchiver`, `zip`, `unzip`, `7zip`, `unrar`, `zstd`, `bzip2`, `xz`, `gzip`), terminal search/disk utilities (`ncdu`, `fzf`, `ripgrep`, `fd`), plus lid-close `dm-tool lock` and `run_xfconf_session` pre-seeding even on fresh TTY installs.
 4. **[`modules/30-nvidia-hybrid.sh`](modules/30-nvidia-hybrid.sh):** Installs NVIDIA driver (`nvidia580` by default) + matching kernel headers, `configs/modprobe/nvidia-hybrid.conf` (`NVreg_EnableGpuFirmware=0` + `NVreg_DynamicPowerManagement=0x02` for true 0 W `D3cold`), `configs/dracut/nvidia.conf`, `configs/udev/80-nvidia-pm.rules`, `configs/tlp/03-nvidia-rtd3.conf`, `/usr/local/bin/prime-run`, GRUB KMS/blacklist flags, enables `nvidia-powerd`, and rebuilds the initramfs for the running kernel.
-5. **[`modules/40-rice.sh`](modules/40-rice.sh):** Installs `rofi`, `dunst`, `starship`, `fish-shell`, `conky`, `cava`, `playerctl`, `xcape`, `wmctrl`, `xdotool`, `maim`, `xclip`, `qt5ct`, `qt6ct`, monochrome `Papirus-Dark` (`grey` folders), `Bibata-Modern-Classic` cursor, Inter / Fira Code / Nerd Fonts Symbols, and 3 dark 4K wallpapers. Works cleanly both on live X11 sessions and headlessly from a fresh TTY install via `run_xfconf_session` (`dbus-run-session`), pre-seeding `xfce4-panel` `/configver = 2` and keyboard shortcut `override = true` defaults so first graphical login never resets the layout, removes `xfce4-notifyd` so Dunst owns notifications, configures top 3 islands (`size=42`, `icon-size=20`), Docklike pins, `xfce4-terminal`, XFWM4 native compositor (`xpresent`, `unredirect_overlays=true`), multi-output wallpaper, and restarts live daemons when X11 is active.
+5. **[`modules/40-rice.sh`](modules/40-rice.sh):** Installs `rofi`, `dunst`, `libnotify`, `starship`, `fish-shell`, `conky`, `cava`, `playerctl`, `xcape`, `wmctrl`, `xdotool`, `maim`, `xclip`, `qt5ct`, `qt6ct`, monochrome `Papirus-Dark` (`grey` folders), `Bibata-Modern-Classic` cursor, Inter / Fira Code / Nerd Fonts Symbols, and 3 dark 4K wallpapers. Works cleanly both on live X11 sessions and headlessly from a fresh TTY install via `run_xfconf_session` (`dbus-run-session`), pre-seeding `xfce4-panel` `/configver = 2` and keyboard shortcut `override = true` defaults so first graphical login never resets the layout, removes `xfce4-notifyd` so Dunst owns notifications, configures top 3 islands (`size=42`, `icon-size=20`, including passive Bluetooth & DND pills), disables duplicate XFCE volume/brightness key grabs in favor of `noir-osd.sh`, installs `noir-set-greeter-bg` + sudoers, and restarts live daemons when X11 is active.
 6. **[`modules/50-gaming.sh`](modules/50-gaming.sh):** Installs `steam`, `steam-udev-rules`, matching 32-bit Vulkan/GL/PipeWire libraries, `gamemode`, `MangoHud`, `Vulkan-Tools`, and optional official native `/opt/discord` (with `OPEN_ON_STARTUP: false`, `MINIMIZE_TO_TRAY: true`). Applies `99-gaming.conf` sysctl + dynamically computes `vm.min_free_kbytes` into `/etc/sysctl.d/99-gaming-mem.conf`, loads `tcp_bbr` + `sch_fq_codel`, applies `kyber`/`bfq` I/O schedulers (`60-schedulers.rules`), PAM limits (`99-gaming.conf`), Transparent Hugepages (`always` + `defer+madvise`), CPU watchdog/split-lock GRUB flags, GameMode & MangoHud configs, and `setup-gaming-display.sh` (`144Hz` / native-Hz 4:3 modes).
 
 ### Theme Engine & Runtime Helpers (`rice/` & `scripts/`)
@@ -164,19 +168,19 @@ void-noir-glass/
 - **[`rice/theme-tokens.json`](rice/theme-tokens.json):** Central JSON design tokens (`bg_glass`, borders, accent `#E4E4EA`, status colors, `bar_height: 42`, `bar_icon_size: 20`, `dock_icon_size: 20`, fonts, and wallpapers).
 - **[`rice/apply-theme.py`](rice/apply-theme.py):** Reads tokens + `base-dark.css` and generates:
   - `/usr/share/themes/Noir-Glass` (pixel-art vector XFWM4 window chrome + stealth monochrome GTK3 theme)
-  - `~/.config/gtk-3.0/gtk.css` (32 px floating glass pills inside 42 px panels, horizontal single-row `pulseaudio-button`, translucent Thunar, frosted Alt+Tab dock, calendar/menu popups)
+  - `~/.config/gtk-3.0/gtk.css` (32 px floating glass pills inside 42 px panels, horizontal single-row `pulseaudio-button`, divider scoped to `#genmon-12`, translucent Thunar, frosted Alt+Tab dock, calendar/menu popups)
   - `~/.config/gtk-4.0/`, `~/.config/qt5ct/`, `~/.config/qt6ct/`, `/etc/lightdm/lightdm-gtk-greeter.conf`
-  - `~/.config/rofi/` (`config.rasi`, `noir-glass.rasi`, `powermenu.sh`, `wifi-menu.sh`)
-  - `~/.config/dunst/dunstrc` (dedicated top-right stack with `notification_limit = 4`, `indicate_hidden = yes`)
-  - `~/.config/conky/` (`card.lua`, `telemetry.conf`, `void_ascii.conf`, `spectrum.conf`, `cava_feeder.sh`, `gpu_status.sh`, `cpu_temp.sh`, `music_info.sh`, `start.sh` with dynamic `SCR_W`-clamped spectrum width so it never collides with Bento HUD even at `1024x768`)
-  - `~/.local/bin/noir-glass-display-sync.sh` + autostart (syncs center/right panel island anchors and any newly attached/VM outputs on first login and live resolution changes)
-  - `~/.local/bin/wifi-status.sh` (zero-scan passive `sysfs` + `iw` panel monitor)
-  - `~/.local/bin/auto-compositor.sh` (PID-locked `xprop -spy` event loop disabling XFWM4 compositing only when a fullscreen game focuses and triggering display + Conky sync on `_NET_DESKTOP_GEOMETRY` changes)
+  - `~/.config/rofi/` (`config.rasi`, `noir-glass.rasi`, `powermenu.sh`, `wifi-menu.sh`, `bluetooth-menu.sh`, thumbnail-grid `wallpaper-menu.sh`, 4-mode `screenshot-menu.sh`)
+  - `~/.config/dunst/dunstrc` (dedicated top-right stack, left-click open app, right-click dismiss, middle-click clear all, monochrome progress bars)
+  - `~/.config/conky/` (`card.lua`, `telemetry.conf`, `void_ascii.conf`, `spectrum.conf`, `cava_feeder.sh`, `gpu_status.sh`, `cpu_temp.sh`, `music_info.sh`, `start.sh` with dynamic `SCR_W`-clamped spectrum width)
+  - `~/.local/bin/` helpers: `wifi-status.sh`, `bt-status.sh` (hides when no BT adapter exists), `dnd-status.sh`, `dnd-toggle.sh`, `noir-osd.sh` (5% volume/brightness + mic mute OSD), `noir-set-wallpaper.sh`, `noir-find-here.sh` (`fd`/`rg` + `fzf`), `noir-glass-display-sync.sh`, and `auto-compositor.sh` (auto-disables compositing & pauses Dunst during fullscreen games, restores both on exit, and re-syncs layout on `_NET_DESKTOP_GEOMETRY` changes)
+  - `~/.config/Thunar/uca.xml` (Open Terminal Here, Find in Folder, Disk Usage `ncdu`, Copy Path, Set as Wallpaper, SHA256 Checksum, Open Folder/Edit as Root via `pkexec`) & `~/.config/mimeapps.list`
   - `~/.config/fish/config.fish` & `~/.config/starship.toml`
 - **[`scripts/thermal-profile`](scripts/thermal-profile):** Snapshots factory power limits cleanly on first run (`/etc/thermal-profile.factory`) and switches live between `quiet`, `balanced`, `cool-game`, and `stock` across Intel RAPL (MSR + MMIO), hardware TCC Offset, Intel/AMD EPP, ACPI `platform_profile`, and NVIDIA clock caps — without waking a `D3cold` sleeping dGPU.
 - **[`scripts/setup-gaming-display.sh`](scripts/setup-gaming-display.sh):** Sets `scaling mode: Full` (smooth hardware panel-fitter stretched 4:3, zero black bars) and attaches native-Hz 4:3 modes (`1440x1080`, `1280x960`, `1152x864`, `1024x768`) up to the panel's native dimensions.
 - **[`scripts/prime-run`](scripts/prime-run):** Sets NVIDIA PRIME render offload + Vulkan layer + persistent shader cache + `__GL_CONSTANT_FRAME_RATE_HINT=3` + Proton NVAPI variables.
-- **[`scripts/screenshot-region.sh`](scripts/screenshot-region.sh):** Interactive `maim -s` capture copied directly to clipboard (`xclip`) and saved to `~/Pictures/Screenshots/`.
+- **[`scripts/screenshot-region.sh`](scripts/screenshot-region.sh):** Captures `region`, `window`, `full`, or `delay` (3s) via `maim`, copies to clipboard (`xclip`), saves to `~/Pictures/Screenshots/`, and fires a clickable Dunst preview toast (`ristretto`).
+- **[`scripts/noir-set-greeter-bg`](scripts/noir-set-greeter-bg):** Validated root helper (`jpg`/`jpeg`/`png`/`webp`, <= 32 MiB, atomic write) that syncs `/etc/lightdm/lightdm-gtk-greeter.conf` and copies user-home wallpapers to `/usr/share/backgrounds/.noir-greeter-active.<ext>` (`0644`).
 
 ---
 
@@ -187,7 +191,7 @@ Every desktop element occupies its own exclusive screen zone so stacked notifica
 - **Top Edge (`y = 0..42`):** 3 non-overlapping auto-sized floating glass islands:
   - **Left (`p=6;x=0;y=0`):** Void launcher -> Docklike pinned apps (`Thunar`, `Terminal`, `Firefox` + open windows) -> Workspaces `1 2 3 4`
   - **Center (`p=9;x=SCR_W/2;y=0`):** Date & Time + frosted Calendar popup
-  - **Right (`p=2;x=SCR_W-1;y=0`):** `[Clipboard] [App Tray] | [Wi-Fi] [Mic+Volume] [Battery %] [Power]`
+  - **Right (`p=2;x=SCR_W-1;y=0`):** `[Clipboard] [App Tray] | [Wi-Fi] [Bluetooth] [DND] [Mic+Volume] [Battery %] [Power]`
 - **Top-Left (`gap_x=14, gap_y=58`):** Void monochrome ASCII art identity (`390x274`).
 - **Top-Right Corridor (`origin=top-right, offset=(16, 54)`):** Exclusive Dunst stacked notification lane (`width=340`, `height=(0,120)`, `notification_limit=4` with summary counter when 5+ arrive simultaneously).
 - **Bottom-Right (`alignment=bottom_right, gap_x=4, gap_y=6`):** Asymmetric Bento Glass Telemetry HUD (`420x336`) — CPU/RAM dual rings, package temperature, dynamic GPU status (`D3 SLEEP` at 0 W when idle), live net down/up on the active default route, CPU waveform, and top 3 processes. Never touches the top-right notification stack.
@@ -204,10 +208,15 @@ Every desktop element occupies its own exclusive screen zone so stacked notifica
 | `Super` (tap) | Toggle centered frosted Rofi app launcher (`Alt+F1` bound via `xcape`) |
 | `Super + Enter` or `Ctrl + Alt + T` | Open `xfce4-terminal` |
 | `Super + E` | Open Thunar file manager (`Ctrl + M` toggles menubar) |
+| `Super + B` | Open Noir Glass Bluetooth manager (enables/disables radio on demand) |
+| `Super + W` | Open Noir Glass visual Wallpaper Switcher (desktop + LightDM sync) |
+| `Super + N` / `Super + Shift + N` | Toggle Do Not Disturb / Replay last notification from history |
 | `Super + T` | Open Noir Glass Thermal Profile picker (`quiet` / `balanced` / `cool-game` / `stock`) |
 | `Super + X` | Open Noir Glass Power Menu (Lock / Suspend / Log Out / Reboot / Shutdown) |
 | `Super + V` | Open Clipman clipboard history popup |
-| `Super + Shift + S` | Interactive region screenshot -> save + clipboard + toast |
+| `Super + Shift + S` | Instant region screenshot -> save + clipboard + clickable toast |
+| `Print` | Open 4-mode Rofi Screenshot Menu (Region / Active Window / Fullscreen / 3s Delay) |
+| `Volume` / `Mic Mute` / `Brightness` keys | Unified monochrome Dunst progress-bar OSD (`noir-osd.sh`, 5% steps, 100% cap) |
 | `Super + D` | Show / hide desktop (widgets & islands remain intact) |
 | `Super + Q` | Close active window |
 | `Super + Left / Right / Up` | Snap left / snap right / maximize |
