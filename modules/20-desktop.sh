@@ -18,9 +18,9 @@ xbps_install \
     lightdm lightdm-gtk-greeter gnome-keyring libsecret \
     udisks2 exfatprogs gvfs gvfs-mtp gvfs-smb ntfs-3g tumbler ffmpegthumbnailer xdg-user-dirs \
     xdg-desktop-portal xdg-desktop-portal-gtk \
-    firefox xfce4-terminal pavucontrol xfce4-screenshooter brightnessctl blueman python3-gobject sct \
+    firefox xfce4-terminal pavucontrol xfce4-screenshooter brightnessctl blueman python3-gobject sct libinput-gestures \
     zip unzip 7zip zstd bzip2 xz gzip xarchiver ristretto mpv mousepad \
-    ncdu fzf ripgrep fd
+    ncdu fzf ripgrep fd zoxide bat eza
 xbps_install_available unrar gvfs-afc
 
 # Vulkan + video-acceleration stack for every detected GPU vendor (both if detection is impossible)
@@ -52,8 +52,8 @@ run_cmd chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.config/mpv"
 install_file "${REPO_ROOT}/configs/xorg/30-input-libinput.conf" "/etc/X11/xorg.conf.d/30-input-libinput.conf" 0644
 
 if [ "${DRY_RUN}" != "1" ]; then
-    # video group enables passwordless brightnessctl via /usr/lib/udev/rules.d/90-brightnessctl.rules
-    usermod -aG video "${TARGET_USER}" 2>/dev/null || true
+    # video group enables passwordless brightnessctl; input group enables libinput-gestures
+    usermod -aG video,input "${TARGET_USER}" 2>/dev/null || true
     udevadm trigger --subsystem-match=backlight 2>/dev/null || true
     su -s /bin/sh - "${TARGET_USER}" -c xdg-user-dirs-update 2>/dev/null || true
 
@@ -85,6 +85,9 @@ install_file "${REPO_ROOT}/configs/elogind/10-lock.sh" "/etc/elogind/system-slee
 
 run_xfconf_session '
 xfconf-query -c xfce4-session -p /general/LockCommand -n -t string -s "xflock4"
+xfconf-query -c xfce4-session -p /general/SaveOnExit -n -t bool -s false
+xfconf-query -c xfce4-session -p /general/AutoSave -n -t bool -s false
+xfconf-query -c xfce4-session -p /general/PromptOnLogout -n -t bool -s false
 xfconf-query -c xfce4-session -p /compat/LaunchGNOME -n -t bool -s true
 xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s true
 xfconf-query -c xfce4-screensaver -p /saver/mode -n -t int -s 0
@@ -107,6 +110,12 @@ xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/blank-on-battery -n 
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-on-battery-sleep -n -t uint -s 10
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-on-battery-off -n -t uint -s 15
 xfconf-query -c thunar -p /last-menubar-visible -n -t bool -s false
+xfconf-query -c thunar -p /misc-middle-click-in-tab -n -t bool -s true
+xfconf-query -c thunar -p /misc-folders-first -n -t bool -s true
+xfconf-query -c thunar -p /misc-show-delete-action -n -t bool -s true
+xfconf-query -c thunar -p /misc-date-style -n -t string -s "THUNAR_DATE_STYLE_SHORT"
+xfconf-query -c thunar -p /misc-thumbnail-mode -n -t string -s "THUNAR_THUMBNAIL_MODE_ALWAYS"
+xfconf-query -c thunar -p /misc-text-beside-icons -n -t bool -s false
 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0
 ' || warn "Failed to apply desktop XFCE settings."
 

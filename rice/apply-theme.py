@@ -1484,10 +1484,36 @@ error_symbol = "[❯](bold #F27474) "
     write(
         cfg / "fish" / "config.fish",
         """set -g fish_greeting ""
+set -gx BAT_THEME ansi
 fish_add_path ~/.local/bin
 if status is-interactive
     command -q starship; and starship init fish | source
+    command -q zoxide; and zoxide init fish | source
+    command -q eza; and alias ll 'eza -la --icons --group-directories-first'
 end
+""",
+    )
+    write(
+        cfg / "fontconfig" / "fonts.conf",
+        f"""<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="hinting" mode="assign"><bool>true</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>
+    <edit name="rgba" mode="assign"><const>rgb</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>
+  </match>
+  <alias>
+    <family>sans-serif</family>
+    <prefer><family>{ty['sans']}</family><family>Noto Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>monospace</family>
+    <prefer><family>{ty['mono']}</family><family>Symbols Nerd Font Mono</family><family>Noto Sans Mono</family></prefer>
+  </alias>
+</fontconfig>
 """,
     )
 
@@ -2302,7 +2328,7 @@ Type=Application
     )
     write(
         home / ".xprofile",
-        "export QT_QPA_PLATFORMTHEME=qt5ct\nexport XCURSOR_THEME=Bibata-Modern-Classic\nexport XCURSOR_SIZE=22\nexport NO_AT_BRIDGE=1\n",
+        "export QT_QPA_PLATFORMTHEME=qt5ct\nexport XCURSOR_THEME=Bibata-Modern-Classic\nexport XCURSOR_SIZE=22\nexport NO_AT_BRIDGE=1\nexport BAT_THEME=ansi\nxset -b 2>/dev/null || true\nxset r rate 230 35 2>/dev/null || true\n",
     )
     # Hide standalone clipman & unused accessibility/compositor daemons (nm-applet & blueman-applet run natively!)
     write(
@@ -2451,8 +2477,25 @@ case "${1:-}" in
         pct=$(brightnessctl -m 2>/dev/null | head -n1 | cut -d, -f4 | tr -d '%')
         [ -n "$pct" ] && osd "$pct" "display-brightness-symbolic" "Brightness  ${pct}%"
         ;;
+    media-play|media-next|media-prev|media-stop)
+        case "$1" in
+            media-play) playerctl play-pause 2>/dev/null || exit 0 ;;
+            media-next) playerctl next 2>/dev/null || exit 0 ;;
+            media-prev) playerctl previous 2>/dev/null || exit 0 ;;
+            media-stop) playerctl stop 2>/dev/null || exit 0 ;;
+        esac
+        sleep 0.12
+        st=$(playerctl status 2>/dev/null || echo "Stopped")
+        title=$(playerctl metadata title 2>/dev/null | cut -c1-44)
+        artist=$(playerctl metadata artist 2>/dev/null | sed 's/ - Topic$//' | cut -c1-28)
+        ic="media-playback-start-symbolic"
+        [ "$st" = "Paused" ] && ic="media-playback-pause-symbolic"
+        [ "$st" = "Stopped" ] && ic="media-playback-stop-symbolic"
+        notify-send -a "Media" -u low -t 1800 -h string:x-dunst-stack-tag:osd -i "$ic" \
+            "Media · $st" "${title:-Playback}${artist:+ — $artist}" 2>/dev/null || true
+        ;;
     *)
-        printf 'usage: %s {vol-up|vol-down|vol-mute|mic-mute|bright-up|bright-down}\\n' "$0" >&2
+        printf 'usage: %s {vol-up|vol-down|vol-mute|mic-mute|bright-up|bright-down|media-play|media-next|media-prev|media-stop}\\n' "$0" >&2
         exit 2
         ;;
 esac
@@ -2528,16 +2571,19 @@ esac
     write(
         home / ".local" / "bin" / "noir-find-here.sh",
         """#!/bin/sh
-# Fast interactive folder search for Thunar (fd + fzf, Ctrl+G switches to ripgrep content search).
+# Fast interactive folder search for Thunar (fd + fzf + bat preview, Ctrl+G switches to ripgrep).
 if command -v fd >/dev/null 2>&1; then
     LIST_CMD="fd --hidden --follow --exclude .git"
 else
     LIST_CMD="find . -maxdepth 6 -not -path '*/.git/*'"
 fi
+PREV='f={}; f=${f%%:*}; if [ -d "$f" ]; then ls -la "$f" 2>/dev/null; elif command -v bat >/dev/null 2>&1; then bat --style=numbers --color=always --line-range :200 "$f" 2>/dev/null; else head -n 80 "$f" 2>/dev/null; fi'
 
 SEL=$($LIST_CMD 2>/dev/null | fzf \
     --prompt="Find > " \
-    --header="Enter: open  |  Ctrl+G: grep file contents  |  Ctrl+F: filenames" \
+    --preview="$PREV" \
+    --preview-window="right:55%:wrap" \
+    --header="Enter: open  |  Ctrl+G: grep contents  |  Ctrl+F: filenames" \
     --bind "ctrl-g:change-prompt(Grep > )+reload(rg --line-number --no-heading --smart-case --color=never '' 2>/dev/null || true)" \
     --bind "ctrl-f:change-prompt(Find > )+reload($LIST_CMD 2>/dev/null)")
 [ -n "$SEL" ] || exit 0
@@ -2548,6 +2594,179 @@ TARGET="$SEL"
 sleep 0.2
 """,
         mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "noir-color-pick.sh",
+        """#!/bin/sh
+# Live magnified X11 eyedropper -> copies #RRGGBB to clipboard + Dunst toast.
+HEX=$(xcolor 2>/dev/null) || exit 0
+[ -n "$HEX" ] || exit 0
+printf '%s' "$HEX" | xclip -selection clipboard
+notify-send -a "Color Picker" "Color copied" "$HEX" 2>/dev/null || true
+""",
+        mode=0o755,
+    )
+    write(
+        home / ".local" / "bin" / "noir-window-op.sh",
+        r"""#!/bin/sh
+# Spatial window actions: center (76%x80% focus), smart-down (Win11 unmaximize->minimize),
+# next-monitor / prev-monitor (Win+Shift+Left/Right), and toggle-desktop (3-finger swipe down).
+if [ "${1:-}" = "toggle-desktop" ]; then
+    if xprop -root _NET_SHOWING_DESKTOP 2>/dev/null | grep -q '= 1'; then
+        wmctrl -k off
+    else
+        wmctrl -k on
+    fi
+    exit 0
+fi
+
+WID=$(xdotool getactivewindow 2>/dev/null) || exit 0
+[ -n "$WID" ] || exit 0
+STATE=$(xprop -id "$WID" _NET_WM_STATE 2>/dev/null || true)
+
+case "${1:-}" in
+    smart-down)
+        case "$STATE" in
+            *_NET_WM_STATE_MAXIMIZED*) wmctrl -ir "$WID" -b remove,maximized_vert,maximized_horz ;;
+            *)                         xdotool windowminimize "$WID" ;;
+        esac
+        ;;
+    center)
+        wmctrl -ir "$WID" -b remove,maximized_vert,maximized_horz 2>/dev/null || true
+        eval "$(xdotool getwindowgeometry --shell "$WID" 2>/dev/null)" || exit 0
+        CX=$(( X + WIDTH / 2 )); CY=$(( Y + HEIGHT / 2 ))
+        MON=$(xrandr --query 2>/dev/null | awk -v cx="$CX" -v cy="$CY" '
+            / connected/ {
+                for (i = 3; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$/) {
+                    split($i, g, /[x+]/); mw=g[1]; mh=g[2]; mx=g[3]; my=g[4]
+                    if (!first) { fw=mw; fh=mh; fx=mx; fy=my; first=1 }
+                    if (cx >= mx && cx < mx + mw && cy >= my && cy < my + mh) { print mw, mh, mx, my; found=1; exit }
+                }
+            }
+            END { if (!found && first) print fw, fh, fx, fy }
+        ')
+        [ -n "$MON" ] || MON="1920 1080 0 0"
+        set -- $MON; MW=$1; MH=$2; MX=$3; MY=$4
+        NW=$(( MW * 76 / 100 )); NH=$(( MH * 80 / 100 ))
+        NX=$(( MX + (MW - NW) / 2 )); NY=$(( MY + (MH - NH) / 2 + 12 ))
+        wmctrl -ir "$WID" -e "0,$NX,$NY,$NW,$NH"
+        ;;
+    next-monitor|prev-monitor)
+        MONS=$(xrandr --query 2>/dev/null | awk '
+            / connected/ {
+                for (i = 3; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$/) {
+                    split($i, g, /[x+]/); printf "%d %d %d %d\n", g[1], g[2], g[3], g[4]; break
+                }
+            }
+        ')
+        CNT=$(printf '%s\n' "$MONS" | sed '/^$/d' | wc -l)
+        [ "$CNT" -gt 1 ] || exit 0
+        eval "$(xdotool getwindowgeometry --shell "$WID" 2>/dev/null)" || exit 0
+        CX=$(( X + WIDTH / 2 )); CY=$(( Y + HEIGHT / 2 ))
+        CUR=$(printf '%s\n' "$MONS" | awk -v cx="$CX" -v cy="$CY" '
+            NF==4 { if (cx >= $3 && cx < $3+$1 && cy >= $4 && cy < $4+$2) { print NR; exit } }
+        ')
+        [ -n "$CUR" ] || CUR=1
+        if [ "$1" = "next-monitor" ]; then
+            TGT=$(( CUR % CNT + 1 ))
+        else
+            TGT=$(( (CUR - 2 + CNT) % CNT + 1 ))
+        fi
+        set -- $(printf '%s\n' "$MONS" | sed -n "${TGT}p")
+        TW=$1; TH=$2; TX=$3; TY=$4
+        WAS_MAX=0
+        case "$STATE" in *_NET_WM_STATE_MAXIMIZED*) WAS_MAX=1 ;; esac
+        [ "$WAS_MAX" = 1 ] && wmctrl -ir "$WID" -b remove,maximized_vert,maximized_horz
+        NW=$(( WIDTH > TW - 32 ? TW * 80 / 100 : WIDTH ))
+        NH=$(( HEIGHT > TH - 64 ? TH * 80 / 100 : HEIGHT ))
+        NX=$(( TX + (TW - NW) / 2 )); NY=$(( TY + (TH - NH) / 2 + 12 ))
+        wmctrl -ir "$WID" -e "0,$NX,$NY,$NW,$NH"
+        [ "$WAS_MAX" = 1 ] && wmctrl -ir "$WID" -b add,maximized_vert,maximized_horz
+        ;;
+    *)
+        printf 'usage: %s {center|smart-down|next-monitor|prev-monitor|toggle-desktop}\n' "$0" >&2
+        exit 2
+        ;;
+esac
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "window-menu.sh",
+        """#!/bin/sh
+# Instant open-window switcher across all workspaces (Alt+Space / Super+Space).
+exec rofi -show window -theme-str 'window { width: 620px; } listview { columns: 1; lines: 8; } entry { placeholder: "Switch to open window..."; }'
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "file-search.sh",
+        """#!/bin/sh
+# Zero-indexer Spotlight file/folder launcher using fd (Super+F, 0 MB idle RAM).
+if command -v fd >/dev/null 2>&1; then
+    LIST=$(fd --hidden --follow --max-depth 6 \
+        --exclude .git --exclude .cache --exclude node_modules \
+        --exclude '.local/share/Steam' --exclude .mozilla --exclude .cargo \
+        . "$HOME" 2>/dev/null | sed "s|^$HOME/||")
+else
+    LIST=$(find "$HOME" -maxdepth 5 -not -path '*/.*' 2>/dev/null | sed "s|^$HOME/||")
+fi
+REL=$(printf '%s\\n' "$LIST" | rofi -dmenu -i -p "Files" \
+    -theme-str 'window { width: 680px; } listview { columns: 1; lines: 9; } entry { placeholder: "Jump to file or folder in ~..."; }')
+[ -n "$REL" ] && [ -e "$HOME/$REL" ] && nohup xdg-open "$HOME/$REL" >/dev/null 2>&1 </dev/null &
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "calc-menu.sh",
+        """#!/bin/sh
+# Inline Spotlight/KRunner math, unit & currency calculator -> Enter copies result (Super+=).
+exec rofi -show calc -modi calc -no-show-match -no-sort \
+    -calc-command "printf '%s' '{result}' | xclip -selection clipboard && notify-send -a Calculator 'Result copied' '{result}'" \
+    -theme-str 'window { width: 520px; } listview { columns: 1; lines: 5; } entry { placeholder: "Calculate (e.g. 1450*0.85, 100 usd to idr)..."; }'
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "rofi" / "emoji-menu.sh",
+        """#!/bin/sh
+# Universal Emoji & symbol picker -> copies to clipboard (Super+.).
+exec rofi -show emoji -modi emoji \
+    -theme-str 'window { width: 560px; } listview { columns: 2; lines: 7; } entry { placeholder: "Search emoji..."; }'
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "libinput-gestures.conf",
+        f"""# macOS / GNOME natural multi-finger touchpad gestures
+gesture swipe left 3 xdotool set_desktop --relative -- 1
+gesture swipe right 3 xdotool set_desktop --relative -- -1
+gesture swipe up 3 skippy-xd
+gesture swipe down 3 {home}/.local/bin/noir-window-op.sh toggle-desktop
+gesture swipe left 4 xdotool key alt+Right
+gesture swipe right 4 xdotool key alt+Left
+""",
+    )
+    write(
+        home / ".local" / "bin" / "start-gestures.sh",
+        """#!/bin/sh
+# Start libinput-gestures ONLY when physical touchpad hardware exists (0 processes on desktops/VMs).
+grep -qi 'touchpad' /proc/bus/input/devices 2>/dev/null || exit 0
+command -v libinput-gestures >/dev/null 2>&1 || exit 0
+pkill -u "$(id -u)" -f '[l]ibinput-gestures' 2>/dev/null || true
+nohup libinput-gestures >/dev/null 2>&1 </dev/null &
+""",
+        mode=0o755,
+    )
+    write(
+        cfg / "autostart" / "libinput-gestures.desktop",
+        f"""[Desktop Entry]
+Type=Application
+Name=Noir Glass Touchpad Gestures
+Exec={home}/.local/bin/start-gestures.sh
+Hidden=false
+X-GNOME-Autostart-enabled=true
+""",
     )
     write(
         cfg / "Thunar" / "uca.xml",

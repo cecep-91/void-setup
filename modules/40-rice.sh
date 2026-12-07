@@ -13,7 +13,8 @@ resolve_target_user
 log "Module 40: Installing Noir Glass OS (Stealth Monochrome) rice packages & assets..."
 
 xbps_install \
-    rofi dunst libnotify starship fish-shell conky cava playerctl xcape wmctrl xdotool \
+    rofi rofi-calc rofi-emoji skippy-xd xcolor \
+    dunst libnotify starship fish-shell conky cava playerctl xcape wmctrl xdotool \
     maim xclip qt5ct qt6ct \
     papirus-icon-theme papirus-folders adwaita-icon-theme \
     font-inter font-firacode nerd-fonts-symbols-ttf noto-fonts-ttf dejavu-fonts-ttf
@@ -77,12 +78,26 @@ else
     cp -r "${TARGET_HOME}/.themes/Noir-Glass" /usr/share/themes/Noir-Glass
     chmod -R a+rX /usr/share/themes/Noir-Glass
 
-    # Starship prompt in ~/.bashrc (fallback) + default login shell -> fish
+    # Starship + zoxide in ~/.bashrc (fallback) + default login shell -> fish
     touch "${TARGET_HOME}/.bashrc"
     grep -q 'starship init bash' "${TARGET_HOME}/.bashrc" || \
         printf '\neval "$(starship init bash)"\n' >> "${TARGET_HOME}/.bashrc"
+    grep -q 'zoxide init bash' "${TARGET_HOME}/.bashrc" || \
+        printf 'command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"\n' >> "${TARGET_HOME}/.bashrc"
     if [ -x /usr/bin/fish ]; then
         chsh -s /usr/bin/fish "${TARGET_USER}"
+    fi
+
+    # Theme skippy-xd from Void's upstream template so all [bindings] keys stay version-matched
+    if [ -r /etc/xdg/skippy-xd.rc ]; then
+        mkdir -p "${TARGET_HOME}/.config/skippy-xd"
+        sed -E \
+            -e 's|^([[:space:]]*background[[:space:]]*=).*|\1 #0e1016|' \
+            -e 's|^([[:space:]]*tint[[:space:]]*=).*|\1 #e4e4ea|' \
+            -e 's|^([[:space:]]*border[[:space:]]*=).*|\1 #e4e4ea|' \
+            -e 's|^([[:space:]]*text[[:space:]]*=).*|\1 #f3f3f5|' \
+            -e 's|^([[:space:]]*font[[:space:]]*=).*|\1 Inter-10:bold|' \
+            /etc/xdg/skippy-xd.rc > "${TARGET_HOME}/.config/skippy-xd/skippy-xd.rc"
     fi
 
     mkdir -p "${TARGET_HOME}/.config/autostart" "${TARGET_HOME}/Pictures/Screenshots" "${TARGET_HOME}/Pictures/Wallpapers"
@@ -129,12 +144,22 @@ if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
     done
 fi
 
-# Theme, icons, cursor, font
+# Theme, icons, cursor, font & crisp subpixel LCD Xft rendering
 xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Noir-Glass"
 xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Papirus-Dark"
 xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Bibata-Modern-Classic"
 xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s 22
 xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 10"
+xfconf-query -c xsettings -p /Xft/Antialias -n -t int -s 1
+xfconf-query -c xsettings -p /Xft/Hinting -n -t int -s 1
+xfconf-query -c xsettings -p /Xft/HintStyle -n -t string -s "hintslight"
+xfconf-query -c xsettings -p /Xft/RGBA -n -t string -s "rgb"
+xfconf-query -c xsettings -p /Xft/Lcdfilter -n -t string -s "lcddefault"
+
+# Snappy keyboard repeat (230 ms delay, 35 Hz rate)
+xfconf-query -c keyboards -p /Default/KeyRepeat -n -t bool -s true
+xfconf-query -c keyboards -p /Default/KeyRepeat/Delay -n -t int -s 230
+xfconf-query -c keyboards -p /Default/KeyRepeat/Rate -n -t int -s 35
 command -v gsettings >/dev/null 2>&1 && {
     gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" 2>/dev/null || true
     # Respect TLP boot Bluetooth-off policy; user toggles BT on in 1 click from blueman tray
@@ -158,6 +183,12 @@ xfconf-query -c xfwm4 -p /general/popup_opacity -n -t int -s 100
 xfconf-query -c xfwm4 -p /general/cycle_preview -n -t bool -s false
 xfconf-query -c xfwm4 -p /general/cycle_draw_frame -n -t bool -s false
 xfconf-query -c xfwm4 -p /general/cycle_tabwin_mode -n -t int -s 0
+xfconf-query -c xfwm4 -p /general/easy_click -n -t string -s "Alt"
+xfconf-query -c xfwm4 -p /general/tile_on_move -n -t bool -s true
+xfconf-query -c xfwm4 -p /general/placement_ratio -n -t int -s 100
+xfconf-query -c xfwm4 -p /general/wrap_windows -n -t bool -s false
+xfconf-query -c xfwm4 -p /general/mousewheel_rollup -n -t bool -s false
+xfconf-query -c xfwm4 -p /general/zoom_desktop -n -t bool -s false
 xfconf-query -c xfwm4 -p /general/workspace_count -n -t int -s 4
 xfconf-query -c xfwm4 -p /general/workspace_names -n -t string -t string -t string -t string -s "1" -s "2" -s "3" -s "4"
 
@@ -307,6 +338,17 @@ done
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/Super_L" -r 2>/dev/null || true
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Primary><Alt>d" -r 2>/dev/null || true
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Alt>F1" -n -t string -s "rofi -show drun"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Alt>space" -n -t string -s "$HOME/.config/rofi/window-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>space" -n -t string -s "$HOME/.config/rofi/window-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>Tab" -n -t string -s "skippy-xd"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>f" -n -t string -s "$HOME/.config/rofi/file-search.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>equal" -n -t string -s "$HOME/.config/rofi/calc-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>period" -n -t string -s "$HOME/.config/rofi/emoji-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>c" -n -t string -s "$HOME/.local/bin/noir-color-pick.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>c" -n -t string -s "$HOME/.local/bin/noir-window-op.sh center"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>Down" -n -t string -s "$HOME/.local/bin/noir-window-op.sh smart-down"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>Left" -n -t string -s "$HOME/.local/bin/noir-window-op.sh prev-monitor"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>Right" -n -t string -s "$HOME/.local/bin/noir-window-op.sh next-monitor"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>Return" -n -t string -s "xfce4-terminal"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>t" -n -t string -s "xfce4-terminal"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>e" -n -t string -s "thunar"
@@ -329,6 +371,11 @@ xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioRaiseVolu
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioLowerVolume" -n -t string -s "$HOME/.local/bin/noir-osd.sh vol-down"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioMute" -n -t string -s "$HOME/.local/bin/noir-osd.sh vol-mute"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioMicMute" -n -t string -s "$HOME/.local/bin/noir-osd.sh mic-mute"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioPlay" -n -t string -s "$HOME/.local/bin/noir-osd.sh media-play"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioPause" -n -t string -s "$HOME/.local/bin/noir-osd.sh media-play"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioNext" -n -t string -s "$HOME/.local/bin/noir-osd.sh media-next"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioPrev" -n -t string -s "$HOME/.local/bin/noir-osd.sh media-prev"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86AudioStop" -n -t string -s "$HOME/.local/bin/noir-osd.sh media-stop"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86MonBrightnessUp" -n -t string -s "$HOME/.local/bin/noir-osd.sh bright-up"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/XF86MonBrightnessDown" -n -t string -s "$HOME/.local/bin/noir-osd.sh bright-down"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>d" -n -t string -s "show_desktop_key"
@@ -336,11 +383,20 @@ xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>q" -n -t strin
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>Left" -n -t string -s "tile_left_key"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>Right" -n -t string -s "tile_right_key"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>Up" -n -t string -s "maximize_window_key"
-for i in 1 2 3 4; do
+xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Primary><Super>Left" -n -t string -s "tile_up_left_key"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Primary><Super>Right" -n -t string -s "tile_up_right_key"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Primary><Super>Down" -n -t string -s "tile_down_left_key"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Primary><Super>Up" -n -t string -s "tile_down_right_key"
+for pair in 1:exclam 2:at 3:numbersign 4:dollar; do
+    i="${pair%%:*}"; sym="${pair#*:}"
     xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Super>${i}" -n -t string -s "workspace_${i}_key"
+    xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Shift><Super>${i}" -n -t string -s "move_window_workspace_${i}_key"
+    xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/<Shift><Super>${sym}" -n -t string -s "move_window_workspace_${i}_key"
 done
 
 if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
+    xset -b 2>/dev/null || true
+    xset r rate 230 35 2>/dev/null || true
     # Restart live WM (built-in compositor), notifications, xcape, widgets, panel, applets & desktop
     pkill -u "$(id -u)" xfce4-notifyd 2>/dev/null || true
     pkill -u "$(id -u)" dunst 2>/dev/null || true
@@ -348,6 +404,7 @@ if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
     pkill -u "$(id -u)" xcape 2>/dev/null || true
     pkill -u "$(id -u)" -x nm-applet 2>/dev/null || true
     pkill -u "$(id -u)" -f "[b]lueman-applet" 2>/dev/null || true
+    pkill -u "$(id -u)" -f "[l]ibinput-gestures" 2>/dev/null || true
     # (never `pkill -f` a pattern that also appears in this script: it would kill this very shell)
     [ -r "${XDG_RUNTIME_DIR:-/tmp}/auto-compositor.pid" ] && kill "$(cat "${XDG_RUNTIME_DIR:-/tmp}/auto-compositor.pid")" 2>/dev/null || true
     pkill -u "$(id -u)" -x auto-compositor 2>/dev/null || true
@@ -357,6 +414,7 @@ if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
     nohup dunst >/dev/null 2>&1 </dev/null &
     xcape -e "Super_L=Alt_L|F1"
     nohup "$HOME/.local/bin/auto-compositor.sh" >/dev/null 2>&1 </dev/null &
+    "$HOME/.local/bin/start-gestures.sh" >/dev/null 2>&1 || true
     "$HOME/.config/conky/start.sh"
     nohup xfce4-panel >/dev/null 2>&1 </dev/null &
     sleep 1

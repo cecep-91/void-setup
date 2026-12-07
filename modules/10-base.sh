@@ -15,7 +15,7 @@ xbps_install \
     dbus elogind polkit curl tar xz nano btop fastfetch pciutils \
     NetworkManager network-manager-applet iw iproute2 lsof bluez avahi nss-mdns \
     pipewire wireplumber alsa-pipewire rtkit \
-    tlp tlp-rdw \
+    tlp tlp-rdw earlyoom irqbalance \
     chrony zramen socklog-void cronie ufw os-prober btrfs-progs
 
 VENDOR="$(cpu_vendor)"
@@ -29,9 +29,16 @@ log "Configuring NetworkManager, DNS and low-latency Wi-Fi..."
 install_file "${REPO_ROOT}/configs/networkmanager/dns.conf"        "/etc/NetworkManager/conf.d/dns.conf"        0644
 install_file "${REPO_ROOT}/configs/networkmanager/20-wifi-perf.conf" "/etc/NetworkManager/conf.d/20-wifi-perf.conf" 0644
 install_file "${REPO_ROOT}/configs/modprobe/iwlwifi-perf.conf"     "/etc/modprobe.d/iwlwifi-perf.conf"          0644
+install_file "${REPO_ROOT}/configs/modprobe/no-beep.conf"          "/etc/modprobe.d/no-beep.conf"               0644
+install_file "${REPO_ROOT}/configs/modprobe/bbr-modules-load.conf" "/etc/modules-load.d/bbr.conf"               0644
+install_file "${REPO_ROOT}/configs/sysctl/90-desktop.conf"         "/etc/sysctl.d/90-desktop.conf"              0644
 install_file "${REPO_ROOT}/configs/udev/81-net-pm.rules"           "/etc/udev/rules.d/81-net-pm.rules"          0644
 install_file "${REPO_ROOT}/configs/udev/82-audio-perf.rules"       "/etc/udev/rules.d/82-audio-perf.rules"      0644
 if [ "${DRY_RUN}" != "1" ]; then
+    modprobe -r pcspkr snd_pcsp 2>/dev/null || true
+    modprobe tcp_bbr 2>/dev/null || true
+    modprobe sch_fq_codel 2>/dev/null || true
+    sysctl --system >/dev/null 2>&1 || true
     udevadm control --reload-rules 2>/dev/null || true
     udevadm trigger --action=add --subsystem-match=pci --attr-match=class=0x028000 --attr-match=class=0x020000 2>/dev/null || true
     udevadm trigger --action=add --subsystem-match=pci --attr-match=class=0x040380 --attr-match=class=0x040300 2>/dev/null || true
@@ -98,10 +105,13 @@ log "Enabling zramen (ZSTD), chronyd, socklog, cronie + weekly fstrim & vkpurge.
 if [ "${DRY_RUN}" = "1" ]; then
     info "[dry-run] configure /etc/sv/zramen/conf, /etc/cron.weekly/{fstrim,vkpurge-old}, noatime in /etc/fstab"
 else
-    mkdir -p /etc/sv/zramen /etc/cron.weekly
+    mkdir -p /etc/sv/zramen /etc/sv/earlyoom /etc/cron.weekly
     cat <<'CONF' > /etc/sv/zramen/conf
 export ZRAM_COMP_ALGORITHM=zstd
 export ZRAM_SIZE=50
+CONF
+    cat <<'CONF' > /etc/sv/earlyoom/conf
+OPTS="-r 0 -m 4 -s 10 --avoid ^(Xorg|xfwm4|xfce4-session|xfce4-panel|sshd)$"
 CONF
     cat <<'CONF' > /etc/cron.weekly/fstrim
 #!/bin/sh
@@ -124,6 +134,8 @@ CONF
 fi
 
 enable_service zramen
+enable_service earlyoom
+enable_service irqbalance
 enable_service chronyd
 enable_service socklog-unix
 enable_service nanoklogd
