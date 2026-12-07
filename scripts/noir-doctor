@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# noir-doctor — One-shot health audit for Void Noir Glass OS
+set -uo pipefail
+
+PASS=0 WARN=0 FAIL=0
+ok()   { PASS=$((PASS + 1)); printf '  \033[32m[OK]\033[0m   %-28s %s\n' "$1" "$2"; }
+warn() { WARN=$((WARN + 1)); printf '  \033[33m[WARN]\033[0m %-28s %s\n' "$1" "$2"; }
+fail() { FAIL=$((FAIL + 1)); printf '  \033[31m[FAIL]\033[0m %-28s %s\n' "$1" "$2"; }
+
+printf '\033[1m=== Void Noir Glass OS — System Health Check ===\033[0m\n'
+
+# 1. Runit services
+for svc in dbus NetworkManager bluetoothd avahi-daemon tlp chronyd ufw lightdm; do
+    if [ -L "/var/service/${svc}" ]; then
+        ok "service:${svc}" "enabled"
+    else
+        warn "service:${svc}" "not enabled in /var/service"
+    fi
+done
+
+# 2. /boot space & orphaned kernels
+if mountpoint -q /boot 2>/dev/null || [ -d /boot ]; then
+    BOOT_PCT="$(df -P /boot 2>/dev/null | awk 'NR==2 {gsub(/%/,"",$5); print $5}')"
+    ORPHANS="$(command -v vkpurge >/dev/null 2>&1 && vkpurge list 2>/dev/null | wc -l || echo 0)"
+    if [ "${BOOT_PCT:-0}" -ge 85 ]; then
+        fail "/boot capacity" "${BOOT_PCT}% used (${ORPHANS} old kernels — run noir-update)"
+    else
+        ok "/boot capacity" "${BOOT_PCT:-?}% used (${ORPHANS} old kernels)"
+    fi
+fi
+
+# 3. Audio & mic non-suspend
+if pgrep -x pipewire >/dev/null 2>&1 && pgrep -x wireplumber >/dev/null 2>&1; then
+    if [ -f /etc/wireplumber/wireplumber.conf.d/51-disable-suspension.conf ]; then
+        ok "PipeWire + WirePlumber" "running (idle stream suspend disabled)"
+    else
+        warn "PipeWire + WirePlumber" "running, missing 51-disable-suspension.conf"
+    fi
+else
+    warn "PipeWire + WirePlumber" "not running in current session"
+fi
+
+# 4. Wi-Fi latency & qdisc
+WDEV="$(iw dev 2>/dev/null | awk '$1=="Interface"{print $2; exit}')"
+if [ -n "$WDEV" ]; then
+    PS="$(iw dev "$WDEV" get power_save 2>/dev/null | awk '{print $NF}')"
+    if [ "$PS" = "off" ]; then ok "Wi-Fi power_save ($WDEV)" "off (low-latency)"; else warn "Wi-Fi power_save ($WDEV)" "${PS:-unknown}"; fi
+fi
+QDISC="$(sysctl -n net.core.default_qdisc 2>/dev/null || echo unknown)"
+CC="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"
+ok "Network scheduler" "qdisc=${QDISC}, tcp=${CC}"
+
+# 5. Hybrid NVIDIA RTD3 check (only when NVIDIA dGPU exists)
+for d in /sys/bus/pci/devices/*; do
+    [ "$(cat "$d/vendor" 2>/dev/null)" = "0x10de" ] || continue
+    case "$(cat "$d/class" 2>/dev/null)" in
+        0x030000|0x030200)
+            CTRL="$(cat "$d/power/control" 2>/dev/null || echo unknown)"
+            ST="$(cat "$d/power/runtime_status" 2>/dev/null || echo unknown)"
+            if [ "$CTRL" = "auto" ]; then ok "NVIDIA RTD3 (${d##*/})" "control=${CTRL}, status=${ST}"; else warn "NVIDIA RTD3 (${d##*/})" "control=${CTRL} (expected auto)"; fi
+            ;;
+    esac
+done
+
+# 6. Desktop security, keyring, exFAT & applets
+for cmd_pair in "xfce4-screensaver:Screen locker" "gnome-keyring-daemon:Secret keyring" "nm-applet:Network applet" "blueman-applet:Bluetooth applet" "mkfs.exfat:exFAT support"; do
+    bin="${cmd_pair%%:*}"; label="${cmd_pair#*:}"
+    if command -v "$bin" >/dev/null 2>&1; then ok "$label" "$bin installed"; else fail "$label" "$bin missing"; fi
+done
+
+printf '\nSummary: \033[32m%d OK\033[0m, \033[33m%d WARN\033[0m, \033[31m%d FAIL\033[0m\n' "$PASS" "$WARN" "$FAIL"
+[ "$FAIL" -eq 0 ]

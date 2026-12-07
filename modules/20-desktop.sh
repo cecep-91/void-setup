@@ -12,16 +12,16 @@ log "Module 20: Installing Xorg, GPU drivers, minimal XFCE 4.20, LightDM, xfce4-
 
 xbps_install \
     xorg mesa-dri vulkan-loader \
-    xfwm4 xfce4-session xfce4-panel xfce4-settings xfdesktop xfconf \
+    xfwm4 xfce4-session xfce4-panel xfce4-settings xfdesktop xfconf xfce4-screensaver \
     Thunar thunar-archive-plugin thunar-volman thunar-media-tags-plugin \
     xfce4-power-manager xfce4-pulseaudio-plugin xfce4-clipman-plugin xfce4-genmon-plugin xfce-polkit xfce4-docklike-plugin \
-    lightdm lightdm-gtk-greeter \
-    gvfs gvfs-mtp gvfs-smb ntfs-3g tumbler ffmpegthumbnailer xdg-user-dirs \
+    lightdm lightdm-gtk-greeter gnome-keyring libsecret \
+    udisks2 exfatprogs gvfs gvfs-mtp gvfs-smb ntfs-3g tumbler ffmpegthumbnailer xdg-user-dirs \
     xdg-desktop-portal xdg-desktop-portal-gtk \
-    firefox xfce4-terminal pavucontrol xfce4-screenshooter brightnessctl \
+    firefox xfce4-terminal pavucontrol xfce4-screenshooter brightnessctl blueman python3-gobject sct \
     zip unzip 7zip zstd bzip2 xz gzip xarchiver ristretto mpv mousepad \
     ncdu fzf ripgrep fd
-xbps_install_available unrar
+xbps_install_available unrar gvfs-afc
 
 # Vulkan + video-acceleration stack for every detected GPU vendor (both if detection is impossible)
 VENDORS="$(gpu_vendors)"
@@ -56,14 +56,47 @@ if [ "${DRY_RUN}" != "1" ]; then
     usermod -aG video "${TARGET_USER}" 2>/dev/null || true
     udevadm trigger --subsystem-match=backlight 2>/dev/null || true
     su -s /bin/sh - "${TARGET_USER}" -c xdg-user-dirs-update 2>/dev/null || true
+
+    # Auto-unlock gnome-keyring on LightDM password login (optional '-' rules never risk lockout)
+    if [ -f /etc/pam.d/lightdm ] && ! grep -q 'pam_gnome_keyring\.so' /etc/pam.d/lightdm; then
+        cp -n /etc/pam.d/lightdm /etc/pam.d/lightdm.bak 2>/dev/null || true
+        tmp_pam="$(mktemp /etc/pam.d/lightdm.XXXXXX)"
+        awk '
+            /^auth[[:space:]]/     { last_auth = NR }
+            /^password[[:space:]]/ { last_pass = NR }
+            { lines[NR] = $0 }
+            END {
+                for (i = 1; i <= NR; i++) {
+                    print lines[i]
+                    if (i == last_auth) print "-auth       optional    pam_gnome_keyring.so"
+                    if (i == last_pass) print "-password   optional    pam_gnome_keyring.so use_authtok"
+                }
+                print "-session    optional    pam_gnome_keyring.so auto_start"
+            }
+        ' /etc/pam.d/lightdm > "$tmp_pam"
+        chmod 0644 "$tmp_pam"
+        mv -f "$tmp_pam" /etc/pam.d/lightdm
+    fi
 fi
 
-# Always lock screen via LightDM before suspend / lid close
-log "Configuring auto-lock on lid close & suspend..."
+# Always lock screen via xfce4-screensaver (with LightDM fallback) before suspend / lid close
+log "Configuring screen locker, keyring, USB auto-mount & auto-lock on suspend..."
 install_file "${REPO_ROOT}/configs/elogind/10-lock.sh" "/etc/elogind/system-sleep/10-lock.sh" 0755
 
 run_xfconf_session '
-xfconf-query -c xfce4-session -p /general/LockCommand -n -t string -s "dm-tool lock"
+xfconf-query -c xfce4-session -p /general/LockCommand -n -t string -s "xflock4"
+xfconf-query -c xfce4-session -p /compat/LaunchGNOME -n -t bool -s true
+xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s true
+xfconf-query -c xfce4-screensaver -p /saver/mode -n -t int -s 0
+xfconf-query -c xfce4-screensaver -p /saver/idle-activation/enabled -n -t bool -s true
+xfconf-query -c xfce4-screensaver -p /saver/idle-activation/delay -n -t int -s 10
+xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s true
+xfconf-query -c xfce4-screensaver -p /lock/saver-activation/enabled -n -t bool -s true
+xfconf-query -c xfce4-screensaver -p /lock/saver-activation/delay -n -t int -s 0
+xfconf-query -c xfce4-screensaver -p /lock/sleep-activation -n -t bool -s true
+xfconf-query -c thunar-volman -p /automount-drives/enabled -n -t bool -s true
+xfconf-query -c thunar-volman -p /automount-media/enabled -n -t bool -s true
+xfconf-query -c thunar-volman -p /autobrowse/enabled -n -t bool -s false
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s true
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/handle-brightness-keys -n -t bool -s false
 xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/logind-handle-lid-switch -n -t bool -s false

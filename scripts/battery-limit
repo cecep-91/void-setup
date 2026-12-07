@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# battery-limit — Universal laptop battery charge-threshold manager (80% desk cap / 100% travel)
+set -euo pipefail
+
+if [ "$(id -u)" -eq 0 ]; then
+    STATE_FILE="/etc/battery-limit"
+    TLP_DROPIN="/etc/tlp.d/05-battery-thresh.conf"
+    SYSFS_GLOB="/sys/class/power_supply/BAT*"
+else
+    STATE_FILE="${NOIR_BAT_STATE:-/etc/battery-limit}"
+    TLP_DROPIN="${NOIR_BAT_TLP:-/etc/tlp.d/05-battery-thresh.conf}"
+    SYSFS_GLOB="${NOIR_BAT_GLOB:-/sys/class/power_supply/BAT*}"
+fi
+
+find_end_files() {
+    local b
+    for b in $SYSFS_GLOB; do
+        [ -e "$b/charge_control_end_threshold" ] && printf '%s\n' "$b/charge_control_end_threshold"
+    done
+}
+
+show_status() {
+    local files found=0 f bat cur
+    files="$(find_end_files || true)"
+    if [ -z "$files" ]; then
+        printf 'Battery threshold: not supported by this machine/firmware\n'
+        return 0
+    fi
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        found=1
+        bat="${f%/charge_control_end_threshold}"; bat="${bat##*/}"
+        cur="$(cat "$f" 2>/dev/null || echo '?')"
+        printf '%s charge ceiling: %s%%\n' "$bat" "$cur"
+    done <<< "$files"
+    [ "$found" -eq 1 ]
+}
+
+apply_limit() {
+    local pct="$1"
+    if [ "$(id -u)" -ne 0 ] && [ -z "${NOIR_BAT_STATE:-}" ]; then
+        exec sudo /usr/local/bin/battery-limit "$pct"
+    fi
+    local files f dir start_val
+    files="$(find_end_files || true)"
+    if [ -z "$files" ]; then
+        [ "${2:-}" = "quiet" ] && return 0
+        printf 'battery-limit: firmware does not expose charge_control_end_threshold\n' >&2
+        return 1
+    fi
+    start_val=$(( pct - 5 ))
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        dir="${f%/charge_control_end_threshold}"
+        # Order matters on some ThinkPad/ASUS ECs: raise end before raising start, lower start before lowering end
+        if [ "$pct" -eq 100 ]; then
+            [ -w "$f" ] && echo 100 > "$f" 2>/dev/null || true
+            [ -w "$dir/charge_control_start_threshold" ] && echo 95 > "$dir/charge_control_start_threshold" 2>/dev/null || true
+        else
+            [ -w "$dir/charge_control_start_threshold" ] && echo "$start_val" > "$dir/charge_control_start_threshold" 2>/dev/null || true
+            [ -w "$f" ] && echo "$pct" > "$f" 2>/dev/null || true
+        fi
+    done <<< "$files"
+
+    mkdir -p "$(dirname "$STATE_FILE")" "$(dirname "$TLP_DROPIN")"
+    printf '%s\n' "$pct" > "$STATE_FILE"
+    if [ "$pct" -eq 80 ]; then
+        printf 'START_CHARGE_THRESH_BAT0=75\nSTOP_CHARGE_THRESH_BAT0=80\n' > "$TLP_DROPIN"
+    else
+        rm -f "$TLP_DROPIN"
+    fi
+}
+
+case "${1:-status}" in
+    status) show_status ;;
+    80|100)
+        apply_limit "$1"
+        if [ -n "${DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
+            notify-send -a "Battery" "Battery charge ceiling: ${1}%" \
+                "$([ "$1" = 80 ] && echo 'Desk longevity mode active' || echo 'Full capacity travel mode active')" 2>/dev/null || true
+        fi
+        show_status
+        ;;
+    restore)
+        if [ -r "$STATE_FILE" ]; then
+            saved="$(tr -d '[:space:]' < "$STATE_FILE" 2>/dev/null || true)"
+            case "$saved" in 80|100) apply_limit "$saved" quiet ;; esac
+        fi
+        ;;
+    *)
+        printf 'Usage: battery-limit {status|80|100|restore}\n' >&2
+        exit 2
+        ;;
+esac

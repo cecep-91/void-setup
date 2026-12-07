@@ -568,8 +568,8 @@ gtk-xft-rgba=rgb
 /* =========================================================
    RIGHT UNIFIED GLASS ISLAND
    Seamless 32px glass pill (y=5..37 inside 42px panel -> exact 5px top == 5px bottom);
-   Layout: [Clipboard] [App Tray Icons...] | [Wi-Fi] [Volume] [Battery 100%] [Power]
-   100% deterministic divider on #genmon-12 (Wi-Fi), zero :first-child hacks,
+   Layout: [Clipboard] [App + Blueman + NM Wi-Fi Tray...] | [DND] [Night Light] [Volume] [Battery] [Power]
+   100% deterministic divider on #genmon-14 (DND), zero :first-child hacks,
    identical 26px rounded pill hover on EVERY icon, uniform 6px spacing (3px each side).
    ========================================================= */
 #systray-6,
@@ -605,7 +605,7 @@ gtk-xft-rgba=rgb
     padding: 0;
 }}
 
-/* Universal 26x26 circular tray buttons (Steam, Discord, and EVERY incoming tray app) */
+/* Universal 26x26 circular tray buttons (Steam, Discord, nm-applet, blueman, and EVERY incoming tray app) */
 #systray-6 button,
 #sn-button {{
     background-color: transparent;
@@ -626,7 +626,7 @@ gtk-xft-rgba=rgb
 
 /* Unbroken y=5..37 glass capsule on panel control shells */
 #xfce4-clipman-plugin,
-#genmon-12 .genmon_plugin,
+#genmon-14 .genmon_plugin,
 .genmon_plugin,
 #pulseaudio-button,
 #xfce4-power-manager-plugin,
@@ -657,11 +657,11 @@ gtk-xft-rgba=rgb
     padding-right: 3px;
 }}
 
-/* Permanent crisp 1px x 14px vertical divider right before Wi-Fi (#genmon-12 only) */
+/* Permanent crisp 1px x 14px vertical divider right before DND (#genmon-14 only) */
 .genmon_plugin {{
     padding: 0;
 }}
-#genmon-12 .genmon_plugin {{
+#genmon-14 .genmon_plugin {{
     background-image: linear-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.34));
     background-size: 1px 14px;
     background-position: 7px center;
@@ -687,7 +687,7 @@ gtk-xft-rgba=rgb
     color: {c['text_primary']};
     transition: background-color 150ms ease, color 150ms ease;
 }}
-#genmon-12 button {{
+#genmon-14 button {{
     margin: 2px 0;
 }}
 
@@ -766,9 +766,9 @@ gtk-xft-rgba=rgb
 .xfce4-panel #sn-button:hover,
 .xfce4-panel #sn-button:active,
 .xfce4-panel #sn-button:checked,
-.xfce4-panel #genmon-12 button:hover,
-.xfce4-panel #genmon-12 button:active,
-.xfce4-panel #genmon-12 button:checked,
+.xfce4-panel #genmon-14 button:hover,
+.xfce4-panel #genmon-14 button:active,
+.xfce4-panel #genmon-14 button:checked,
 .xfce4-panel .genmon_imagebutton:hover,
 .xfce4-panel .genmon_imagebutton:active,
 .xfce4-panel .genmon_imagebutton:checked,
@@ -1213,16 +1213,184 @@ element-text {{
 """,
     )
     write(
-        cfg / "rofi" / "powermenu.sh",
-        """#!/bin/sh
-chosen=$(printf "Lock\\nSuspend\\nLog Out\\nReboot\\nShutdown" | rofi -dmenu -i -p "Power" -theme-str 'window { width: 320px; } listview { columns: 1; lines: 5; } entry { placeholder: "Select action..."; }')
-case "$chosen" in
-    "Lock")     dm-tool lock ;;
-    "Suspend")  xfce4-session-logout --suspend ;;
-    "Log Out")  xfce4-session-logout --logout --fast ;;
-    "Reboot")   xfce4-session-logout --reboot --fast ;;
-    "Shutdown") xfce4-session-logout --halt --fast ;;
-esac
+        home / ".local" / "bin" / "noir-power-menu.py",
+        f"""#!/usr/bin/python3
+# Native GTK3 top-right frosted Power Popover (0 ms open, toggle-on-reclick, Esc/click-outside close).
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk  # noqa: E402
+
+WIDTH = 228
+PIDFILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "noir-power-menu.pid"
+
+if PIDFILE.exists():
+    try:
+        old = int(PIDFILE.read_text().strip())
+        if old != os.getpid():
+            os.kill(old, signal.SIGTERM)
+            sys.exit(0)
+    except (ValueError, ProcessLookupError, PermissionError):
+        pass
+PIDFILE.write_text(str(os.getpid()))
+
+CSS = b\"\"\"
+window {{
+    background-color: transparent;
+}}
+#noir-popover {{
+    background-color: rgba(14, 16, 22, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    border-radius: {g['radius_card']}px;
+    padding: 8px;
+}}
+button.power-row {{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 9px;
+    padding: 9px 12px;
+    color: {c['text_primary']};
+    font-family: "{ty['sans']}";
+    font-size: 10pt;
+}}
+button.power-row:hover,
+button.power-row:focus {{
+    background-color: rgba(228, 228, 234, 0.16);
+    outline: none;
+}}
+button.power-row.danger:hover,
+button.power-row.danger:focus {{
+    background-color: rgba(242, 116, 116, 0.22);
+    color: #FF9E9E;
+}}
+label.hint {{
+    color: {c['text_muted']};
+    font-size: 8.5pt;
+}}
+separator.power-sep {{
+    background-color: rgba(255, 255, 255, 0.10);
+    min-height: 1px;
+    margin: 4px 6px;
+}}
+\"\"\"
+
+ACTIONS = [
+    ("Lock",      "L", "system-lock-screen-symbolic",  False, ["sh", "-c", "xflock4 || XDG_SEAT_PATH=/org/freedesktop/DisplayManager/Seat0 dm-tool lock"]),
+    ("Suspend",   "S", "weather-clear-night-symbolic", False, ["sh", "-c", "(xflock4 || XDG_SEAT_PATH=/org/freedesktop/DisplayManager/Seat0 dm-tool lock) >/dev/null 2>&1; sleep 0.3; loginctl suspend"]),
+    ("Log Out",   "O", "system-log-out-symbolic",      False, ["xfce4-session-logout", "--logout", "--fast"]),
+    None,
+    ("Reboot",    "R", "system-reboot-symbolic",       False, ["loginctl", "reboot"]),
+    ("Shut Down", "U", "system-shutdown-symbolic",     True,  ["loginctl", "poweroff"]),
+]
+
+
+def cleanup(*_):
+    PIDFILE.unlink(missing_ok=True)
+    Gtk.main_quit()
+
+
+def run_action(cmd):
+    PIDFILE.unlink(missing_ok=True)
+    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    Gtk.main_quit()
+
+
+def main():
+    signal.signal(signal.SIGTERM, cleanup)
+    signal.signal(signal.SIGINT, cleanup)
+
+    prov = Gtk.CssProvider()
+    prov.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+    win.set_title("Power")
+    win.set_decorated(False)
+    win.set_resizable(False)
+    win.set_skip_taskbar_hint(True)
+    win.set_skip_pager_hint(True)
+    win.set_keep_above(True)
+    win.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+    win.set_size_request(WIDTH, -1)
+
+    scr = win.get_screen()
+    vis = scr.get_rgba_visual()
+    if vis:
+        win.set_visual(vis)
+    win.set_app_paintable(True)
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    box.set_name("noir-popover")
+    win.add(box)
+
+    keymap = {{}}
+    for item in ACTIONS:
+        if item is None:
+            sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+            sep.get_style_context().add_class("power-sep")
+            box.pack_start(sep, False, False, 0)
+            continue
+        title, key, icon_name, danger, cmd = item
+        keymap[key.lower()] = cmd
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("power-row")
+        if danger:
+            btn.get_style_context().add_class("danger")
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        row.pack_start(Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.MENU), False, False, 0)
+        lbl = Gtk.Label(label=title, xalign=0.0)
+        row.pack_start(lbl, True, True, 0)
+        hint = Gtk.Label(label=key)
+        hint.get_style_context().add_class("hint")
+        row.pack_end(hint, False, False, 0)
+        btn.add(row)
+        btn.connect("clicked", lambda _b, c=cmd: run_action(c))
+        box.pack_start(btn, False, False, 0)
+
+    disp = Gdk.Display.get_default()
+    seat = disp.get_default_seat()
+    ptr = seat.get_pointer() if seat else None
+    mon = None
+    if ptr:
+        _, px, py = ptr.get_position()
+        mon = disp.get_monitor_at_point(px, py)
+    mon = mon or disp.get_primary_monitor() or disp.get_monitor(0)
+    geom = mon.get_geometry()
+    target_x = geom.x + geom.width - WIDTH - 16
+    target_y = geom.y + 48
+
+    armed = {{"ok": False}}
+    win.connect("realize", lambda w: w.move(target_x, target_y))
+    win.connect("focus-in-event", lambda *_: armed.__setitem__("ok", True) or False)
+    win.connect("focus-out-event", lambda *_: cleanup() if armed["ok"] else False)
+    win.connect("destroy", cleanup)
+
+    def on_key(_w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            cleanup()
+            return True
+        ch = chr(Gdk.keyval_to_lower(ev.keyval)) if 32 <= ev.keyval < 127 else ""
+        if ch in keymap:
+            run_action(keymap[ch])
+            return True
+        return False
+
+    win.connect("key-press-event", on_key)
+    win.move(target_x, target_y)
+    win.show_all()
+    win.present()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
 """,
         mode=0o755,
     )
@@ -2121,8 +2289,8 @@ iconSize={g['dock_icon_size']}
         cfg / "xfce4" / "panel" / "launcher-10" / "power-menu.desktop",
         f"""[Desktop Entry]
 Name=Power
-Comment=Log Out, Suspend, Reboot, Shutdown
-Exec={home}/.config/rofi/powermenu.sh
+Comment=Lock, Suspend, Log Out, Reboot, Shut Down
+Exec={home}/.local/bin/noir-power-menu.py
 Icon=system-shutdown-symbolic
 Terminal=false
 Type=Application
@@ -2136,129 +2304,7 @@ Type=Application
         home / ".xprofile",
         "export QT_QPA_PLATFORMTHEME=qt5ct\nexport XCURSOR_THEME=Bibata-Modern-Classic\nexport XCURSOR_SIZE=22\nexport NO_AT_BRIDGE=1\n",
     )
-    write(
-        home / ".local" / "bin" / "wifi-status.sh",
-        f"""#!/bin/sh
-# Passive network status for xfce4-genmon: sysfs + nl80211 reads only. It never scans and
-# never talks to NetworkManager, so polling it cannot disturb the radio or add latency.
-ip4() {{ ip -4 -o addr show dev "$1" 2>/dev/null | awk '{{split($4, a, "/"); print a[1]; exit}}'; }}
-
-ETH="" WDEV=""
-for d in /sys/class/net/*; do
-    n=${{d##*/}}
-    [ "$n" = lo ] && continue
-    if [ -d "$d/wireless" ] || [ -d "$d/phy80211" ]; then
-        WDEV=$n
-    elif [ "$(cat "$d/operstate" 2>/dev/null)" = up ]; then
-        case "$n" in en*|eth*) ETH=$n ;; esac
-    fi
-done
-
-BLOCKED=0
-for r in /sys/class/rfkill/rfkill*; do
-    [ "$(cat "$r/type" 2>/dev/null)" = wlan ] || continue
-    if [ "$(cat "$r/soft" 2>/dev/null)" = 1 ] || [ "$(cat "$r/hard" 2>/dev/null)" = 1 ]; then BLOCKED=1; fi
-done
-
-ICON="network-wireless-offline-symbolic"
-TOOL="Network: disconnected (click to connect)"
-if [ -n "$ETH" ]; then
-    IP=$(ip4 "$ETH")
-    ICON="network-wired-symbolic"
-    TOOL="Ethernet: $ETH${{IP:+ · $IP}}"
-elif [ "$BLOCKED" = 1 ]; then
-    ICON="network-wireless-disabled-symbolic"
-    TOOL="Wi-Fi: disabled (click to enable)"
-elif [ -n "$WDEV" ] && [ "$(cat "/sys/class/net/$WDEV/operstate" 2>/dev/null)" = up ]; then
-    LINK=$(iw dev "$WDEV" link 2>/dev/null)
-    SSID=$(printf '%s\\n' "$LINK" | sed -n 's/^[[:space:]]*SSID: //p')
-    DBM=$(printf '%s\\n' "$LINK" | awk '/signal:/{{print $2; exit}}')
-    SIG=$(( ( ${{DBM:--70}} + 90 ) * 2 ))
-    [ "$SIG" -gt 100 ] && SIG=100
-    [ "$SIG" -lt 0 ] && SIG=0
-    if [ "$SIG" -ge 80 ]; then ICON="network-wireless-signal-excellent-symbolic"
-    elif [ "$SIG" -ge 55 ]; then ICON="network-wireless-signal-good-symbolic"
-    elif [ "$SIG" -ge 30 ]; then ICON="network-wireless-signal-ok-symbolic"
-    elif [ "$SIG" -gt 0 ]; then ICON="network-wireless-signal-weak-symbolic"
-    else ICON="network-wireless-signal-none-symbolic"
-    fi
-    IP=$(ip4 "$WDEV")
-    TOOL="Wi-Fi: ${{SSID:-connected}} (${{SIG}}%)${{IP:+ · $IP}}"
-fi
-
-printf '<icon>%s</icon>\\n<iconclick>%s/.config/rofi/wifi-menu.sh</iconclick>\\n<tool>%s</tool>\\n' "$ICON" "{home}" "$TOOL"
-""",
-        mode=0o755,
-    )
-    write(
-        cfg / "rofi" / "wifi-menu.sh",
-        """#!/bin/sh
-# Frosted Noir Glass Rofi Wi-Fi manager. Opens without scanning; "Rescan" scans on demand.
-RADIO=$(nmcli radio wifi 2>/dev/null || echo "disabled")
-nm_edit() { nohup nm-connection-editor >/dev/null 2>&1 </dev/null & }
-note() { notify-send -a "Network" "Wi-Fi" "$1"; }
-
-if [ "$RADIO" = "enabled" ]; then
-    NETWORKS=$(nmcli -g IN-USE,SIGNAL,SECURITY,SSID dev wifi list --rescan no 2>/dev/null \
-        | awk -F: 'NF>=4 {
-            ssid=$4; for (i=5; i<=NF; i++) ssid=ssid ":" $i
-            if (ssid=="" || seen[ssid]++) next
-            printf "%s%-28s  %3s%%  %s\\n", ($1=="*") ? "✓ " : "  ", ssid, $2, ($3!="" && $3!="--") ? "🔒" : "  "
-        }')
-    MENU=$(printf 'Disable Wi-Fi\\nRescan Networks\\nNetwork Settings...\\n%s' "$NETWORKS" | sed '/^$/d')
-else
-    MENU=$(printf 'Enable Wi-Fi\\nNetwork Settings...')
-fi
-
-CHOSEN=$(printf '%s\\n' "$MENU" | rofi -dmenu -i -p "Wi-Fi" \
-    -theme-str 'window { width: 420px; } listview { columns: 1; lines: 8; } entry { placeholder: "Search networks..."; }')
-[ -z "$CHOSEN" ] && exit 0
-
-case "$CHOSEN" in
-    "Enable Wi-Fi")  nmcli radio wifi on && note "Wi-Fi enabled" ;;
-    "Disable Wi-Fi") nmcli radio wifi off && note "Wi-Fi disabled" ;;
-    "Rescan Networks")
-        nmcli dev wifi rescan >/dev/null 2>&1 || true
-        sleep 3
-        exec "$0" ;;
-    "Network Settings...") nm_edit ;;
-    *)
-        SSID=$(printf '%s' "$CHOSEN" | sed -E 's/^(✓ |  )//; s/[[:space:]]+[0-9]+%.*$//')
-        [ -z "$SSID" ] && exit 0
-        if printf '%s' "$CHOSEN" | grep -q '^✓ '; then
-            ACT=$(printf 'Disconnect\\nReconnect\\nNetwork Settings...' | rofi -dmenu -i -p "$SSID" \
-                -theme-str 'window { width: 340px; } listview { columns: 1; lines: 3; }')
-            case "$ACT" in
-                Disconnect) nmcli con down id "$SSID" >/dev/null 2>&1 && note "Disconnected from $SSID" ;;
-                Reconnect)
-                    nmcli con down id "$SSID" >/dev/null 2>&1
-                    nmcli con up id "$SSID" >/dev/null 2>&1 && note "Reconnected to $SSID" || note "Failed to reconnect to $SSID" ;;
-                "Network Settings...") nm_edit ;;
-            esac
-            exit 0
-        fi
-        if nmcli -g NAME con show 2>/dev/null | grep -Fxq "$SSID"; then
-            nmcli con up id "$SSID" >/dev/null 2>&1 && note "Connected to $SSID" || note "Failed to connect to $SSID"
-        else
-            PASS=$(rofi -dmenu -password -p "Password ($SSID)" \
-                -theme-str 'window { width: 380px; } listview { lines: 0; } entry { placeholder: "Enter Wi-Fi password..."; }')
-            [ -z "$PASS" ] && exit 0
-            nmcli dev wifi connect "$SSID" password "$PASS" >/dev/null 2>&1 && note "Connected to $SSID" || note "Connection failed for $SSID"
-        fi
-        ;;
-esac
-""",
-        mode=0o755,
-    )
-    # Hide standalone nm-applet, clipman & unused accessibility daemons (keeps boot RAM < 600 MB)
-    write(
-        cfg / "autostart" / "nm-applet.desktop",
-        """[Desktop Entry]
-Type=Application
-Name=Network
-Hidden=true
-""",
-    )
+    # Hide standalone clipman & unused accessibility/compositor daemons (nm-applet & blueman-applet run natively!)
     write(
         cfg / "autostart" / "xfce4-clipman-plugin-autostart.desktop",
         """[Desktop Entry]
@@ -2294,104 +2340,36 @@ X-GNOME-Autostart-enabled=true
 """,
     )
     write(
-        home / ".local" / "bin" / "bt-status.sh",
+        home / ".local" / "bin" / "nightlight-status.sh",
         f"""#!/bin/sh
-# Passive Bluetooth indicator for xfce4-genmon: hides when no adapter exists, never wakes off radios.
-HAS_BT=0
-for h in /sys/class/bluetooth/hci*; do
-    [ -e "$h" ] && {{ HAS_BT=1; break; }}
-done
-[ "$HAS_BT" = 1 ] || {{ printf '<txt></txt>\\n'; exit 0; }}
-
-BLOCKED=0
-for r in /sys/class/rfkill/rfkill*; do
-    [ "$(cat "$r/type" 2>/dev/null)" = bluetooth ] || continue
-    if [ "$(cat "$r/soft" 2>/dev/null)" = 1 ] || [ "$(cat "$r/hard" 2>/dev/null)" = 1 ]; then BLOCKED=1; fi
-done
-
-ICON="bluetooth-disabled-symbolic"
-TOOL="Bluetooth: off (click or Super+B)"
-if [ "$BLOCKED" = 0 ] && bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; then
-    ICON="bluetooth-active-symbolic"
-    CONN=$(bluetoothctl devices Connected 2>/dev/null | sed 's/^Device [^ ]* //' | paste -sd ', ' -)
-    if [ -n "$CONN" ]; then
-        TOOL="Bluetooth: $CONN"
-    else
-        TOOL="Bluetooth: on (click to connect)"
-    fi
+# Zero-daemon X11 Night Light (sct 4200K) indicator for xfce4-genmon.
+if [ -e "{home}/.config/noir-glass/nightlight-on" ]; then
+    ICON="night-light-symbolic"
+    TOOL="Night Light: ON (4200K) · click or Super+G"
+else
+    ICON="night-light-disabled-symbolic"
+    TOOL="Night Light: OFF (6500K) · click or Super+G"
 fi
-printf '<icon>%s</icon>\\n<iconclick>%s/.config/rofi/bluetooth-menu.sh</iconclick>\\n<tool>%s</tool>\\n' "$ICON" "{home}" "$TOOL"
+printf '<icon>%s</icon>\\n<iconclick>%s/.local/bin/nightlight-toggle.sh</iconclick>\\n<tool>%s</tool>\\n' "$ICON" "{home}" "$TOOL"
 """,
         mode=0o755,
     )
     write(
-        cfg / "rofi" / "bluetooth-menu.sh",
-        """#!/bin/sh
-# Frosted Noir Glass Rofi Bluetooth manager (on-demand radio, zero idle drain).
-refresh() { xfce4-panel --plugin-event=genmon-13:refresh:bool:true 2>/dev/null || true; }
-note() { notify-send -a "Bluetooth" "Bluetooth" "$1" 2>/dev/null || true; }
-
-HAS_BT=0
-for h in /sys/class/bluetooth/hci*; do
-    [ -e "$h" ] && { HAS_BT=1; break; }
-done
-if [ "$HAS_BT" = 0 ]; then
-    note "No Bluetooth adapter detected"
-    exit 0
-fi
-
-POWERED=0
-bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && POWERED=1
-
-if [ "$POWERED" = 1 ]; then
-    CONN_MACS=$(bluetoothctl devices Connected 2>/dev/null | awk '{print $2}')
-    DEVS=$(bluetoothctl devices 2>/dev/null | while read -r _ mac name; do
-        [ -n "$mac" ] || continue
-        mark="  "
-        printf '%s\\n' "$CONN_MACS" | grep -Fxq "$mac" && mark="✓ "
-        printf '%s%s  [%s]\\n' "$mark" "${name:-$mac}" "$mac"
-    done)
-    MENU=$(printf 'Disable Bluetooth\\nScan Devices (5s)\\n%s' "$DEVS" | sed '/^$/d')
+        home / ".local" / "bin" / "nightlight-toggle.sh",
+        f"""#!/bin/sh
+# Instant 1-ms Night Light toggle via sct (0 MB resident RAM).
+FLAG="{home}/.config/noir-glass/nightlight-on"
+mkdir -p "{home}/.config/noir-glass"
+if [ -e "$FLAG" ]; then
+    rm -f "$FLAG"
+    sct >/dev/null 2>&1 || true
+    notify-send -a "Night Light" -u low -t 1400 -h string:x-dunst-stack-tag:osd -i "night-light-disabled-symbolic" "Night Light  Off (6500K)" 2>/dev/null || true
 else
-    MENU="Enable Bluetooth"
+    : > "$FLAG"
+    sct 4200 >/dev/null 2>&1 || true
+    notify-send -a "Night Light" -u low -t 1400 -h string:x-dunst-stack-tag:osd -i "night-light-symbolic" "Night Light  On (4200K)" 2>/dev/null || true
 fi
-
-CHOSEN=$(printf '%s\\n' "$MENU" | rofi -dmenu -i -p "Bluetooth" \
-    -theme-str 'window { width: 420px; } listview { columns: 1; lines: 8; } entry { placeholder: "Search devices..."; }')
-[ -z "$CHOSEN" ] && exit 0
-
-case "$CHOSEN" in
-    "Enable Bluetooth")
-        rfkill unblock bluetooth 2>/dev/null || true
-        sleep 0.3
-        bluetoothctl power on >/dev/null 2>&1 && note "Bluetooth enabled" || note "Failed to enable Bluetooth"
-        refresh
-        ;;
-    "Disable Bluetooth")
-        bluetoothctl power off >/dev/null 2>&1 || true
-        rfkill block bluetooth 2>/dev/null || true
-        note "Bluetooth disabled"
-        refresh
-        ;;
-    "Scan Devices (5s)")
-        note "Scanning for nearby devices (5s)..."
-        bluetoothctl --timeout 5 scan on >/dev/null 2>&1 || true
-        exec "$0"
-        ;;
-    *)
-        MAC=$(printf '%s' "$CHOSEN" | sed -n 's/.*\\[\\([0-9A-Fa-f:]*\\)\\]$/\\1/p')
-        [ -n "$MAC" ] || exit 0
-        NAME=$(printf '%s' "$CHOSEN" | sed -E 's/^(✓ |  )//; s/[[:space:]]+\\[[0-9A-Fa-f:]+\\]$//')
-        if printf '%s' "$CHOSEN" | grep -q '^✓ '; then
-            bluetoothctl disconnect "$MAC" >/dev/null 2>&1 && note "Disconnected: $NAME" || note "Failed to disconnect $NAME"
-        else
-            bluetoothctl pair "$MAC" >/dev/null 2>&1 || true
-            bluetoothctl trust "$MAC" >/dev/null 2>&1 || true
-            bluetoothctl connect "$MAC" >/dev/null 2>&1 && note "Connected: $NAME" || note "Failed to connect $NAME"
-        fi
-        refresh
-        ;;
-esac
+xfce4-panel --plugin-event=genmon-15:refresh:bool:true 2>/dev/null || true
 """,
         mode=0o755,
     )
@@ -2745,6 +2723,7 @@ for o in $(xrandr --query 2>/dev/null | awk '/ connected/{{print $1}}'); do
 done
 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || true
 [ "$RELOAD" = 1 ] && xfdesktop --reload 2>/dev/null || true
+[ -e "{home}/.config/noir-glass/nightlight-on" ] && command -v sct >/dev/null 2>&1 && sct 4200 >/dev/null 2>&1 || true
 """,
         mode=0o755,
     )

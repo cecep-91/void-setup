@@ -13,7 +13,7 @@ log "Module 10: Installing base system, audio, networking, power, logging & secu
 
 xbps_install \
     dbus elogind polkit curl tar xz nano btop fastfetch pciutils \
-    NetworkManager network-manager-applet iw iproute2 lsof bluez \
+    NetworkManager network-manager-applet iw iproute2 lsof bluez avahi nss-mdns \
     pipewire wireplumber alsa-pipewire rtkit \
     tlp tlp-rdw \
     chrony zramen socklog-void cronie ufw os-prober btrfs-progs
@@ -62,28 +62,41 @@ install_file "${REPO_ROOT}/configs/tlp/01-wifi.conf"       "/etc/tlp.d/01-wifi.c
 install_file "${REPO_ROOT}/configs/tlp/02-bluetooth.conf"  "/etc/tlp.d/02-bluetooth.conf"  0644
 install_file "${REPO_ROOT}/configs/tlp/04-audio-perf.conf" "/etc/tlp.d/04-audio-perf.conf" 0644
 install_file "${REPO_ROOT}/scripts/thermal-profile"               "/usr/local/bin/thermal-profile"                  0755
+install_file "${REPO_ROOT}/scripts/battery-limit"                 "/usr/local/bin/battery-limit"                    0755
+install_file "${REPO_ROOT}/scripts/noir-update"                   "/usr/local/bin/noir-update"                      0755
+install_file "${REPO_ROOT}/scripts/noir-doctor"                   "/usr/local/bin/noir-doctor"                      0755
 install_file "${REPO_ROOT}/configs/sudoers/thermal-profile"       "/etc/sudoers.d/zz-thermal-profile"               0440
+install_file "${REPO_ROOT}/configs/sudoers/battery-limit"         "/etc/sudoers.d/zz-battery-limit"                 0440
 install_file "${REPO_ROOT}/configs/elogind/20-thermal-profile.sh" "/etc/elogind/system-sleep/20-thermal-profile.sh" 0755
 install_file "${REPO_ROOT}/configs/elogind/20-thermal-profile.sh" "/etc/zzz.d/resume/60-thermal-profile.sh"         0755
 enable_service tlp
 enable_service bluetoothd
+enable_service avahi-daemon
 [ "$VENDOR" = "intel" ] && enable_service thermald
 
 if [ "${DRY_RUN}" != "1" ]; then
     rm -f /etc/sudoers.d/thermal-profile
     visudo -cf /etc/sudoers.d/zz-thermal-profile >/dev/null 2>&1 || err "Invalid sudoers file: /etc/sudoers.d/zz-thermal-profile"
+    visudo -cf /etc/sudoers.d/zz-battery-limit >/dev/null 2>&1 || err "Invalid sudoers file: /etc/sudoers.d/zz-battery-limit"
+    if [ -f /etc/nsswitch.conf ] && ! grep -Eq '^hosts:.*\<mdns' /etc/nsswitch.conf; then
+        sed -i '/^hosts:/s/\<dns\>/mdns_minimal [NOTFOUND=return] dns/' /etc/nsswitch.conf
+    fi
     if [ -f /etc/rc.local ] && ! grep -q '/usr/local/bin/thermal-profile restore' /etc/rc.local; then
         printf '\n# Apply saved CPU/GPU thermal profile on boot\n/usr/local/bin/thermal-profile restore >/dev/null 2>&1 || true\n' >> /etc/rc.local
+    fi
+    if [ -f /etc/rc.local ] && ! grep -q '/usr/local/bin/battery-limit restore' /etc/rc.local; then
+        printf '/usr/local/bin/battery-limit restore >/dev/null 2>&1 || true\n' >> /etc/rc.local
     fi
     tlp start >/dev/null 2>&1 || true
     rfkill block bluetooth 2>/dev/null || true
     /usr/local/bin/thermal-profile restore >/dev/null 2>&1 || true
+    /usr/local/bin/battery-limit restore >/dev/null 2>&1 || true
 fi
 
-# 4. Compressed RAM swap (ZSTD 50%), NTP clock sync, persistent syslog, weekly SSD TRIM
-log "Enabling zramen (ZSTD), chronyd, socklog, cronie + weekly fstrim..."
+# 4. Compressed RAM swap (ZSTD 50%), NTP clock sync, persistent syslog, weekly SSD TRIM & /boot kernel pruning
+log "Enabling zramen (ZSTD), chronyd, socklog, cronie + weekly fstrim & vkpurge..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] configure /etc/sv/zramen/conf, /etc/cron.weekly/fstrim, noatime in /etc/fstab"
+    info "[dry-run] configure /etc/sv/zramen/conf, /etc/cron.weekly/{fstrim,vkpurge-old}, noatime in /etc/fstab"
 else
     mkdir -p /etc/sv/zramen /etc/cron.weekly
     cat <<'CONF' > /etc/sv/zramen/conf
@@ -94,7 +107,12 @@ CONF
 #!/bin/sh
 /usr/bin/fstrim -av
 CONF
-    chmod 755 /etc/cron.weekly/fstrim
+    cat <<'CONF' > /etc/cron.weekly/vkpurge-old
+#!/bin/sh
+# Keep running kernel + latest packaged kernel + 1 previous fallback so /boot never fills up
+command -v vkpurge >/dev/null 2>&1 && vkpurge list 2>/dev/null | head -n -1 | xargs -r vkpurge rm
+CONF
+    chmod 755 /etc/cron.weekly/fstrim /etc/cron.weekly/vkpurge-old
     usermod -aG socklog,bluetooth "${TARGET_USER}" 2>/dev/null || true
 
     # Add noatime to ext4 root & boot mounts in /etc/fstab (idempotent)
@@ -111,14 +129,15 @@ enable_service socklog-unix
 enable_service nanoklogd
 enable_service cronie
 
-# 5. Firewall (UFW: deny incoming, allow outgoing, rate-limit SSH). Idempotent: existing rules are kept.
+# 5. Firewall (UFW: deny incoming, allow outgoing, rate-limit SSH, allow LAN mDNS). Idempotent: existing rules are kept.
 log "Configuring UFW firewall..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] ufw default deny incoming; allow outgoing; limit 22/tcp; ufw enable"
+    info "[dry-run] ufw default deny incoming; allow outgoing; limit 22/tcp; allow 5353/udp; ufw enable"
 else
     ufw default deny incoming >/dev/null
     ufw default allow outgoing >/dev/null
     ufw limit 22/tcp comment "SSH rate-limited" >/dev/null
+    ufw allow 5353/udp comment "mDNS .local" >/dev/null
     ufw --force enable >/dev/null
 fi
 enable_service ufw

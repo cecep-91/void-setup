@@ -1,0 +1,2 @@
+# Allow wheel members to toggle 80% / 100% battery charge thresholds without a password prompt.
+%wheel ALL=(root) NOPASSWD: /usr/local/bin/battery-limit 80, /usr/local/bin/battery-limit 100, /usr/local/bin/battery-limit restore

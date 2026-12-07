@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# noir-update — Safe Void Linux updater + automatic /boot old-kernel pruning + cache cleanup
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo "$0" "$@"
+fi
+
+printf '\033[1m[+] Syncing & upgrading Void Linux packages...\033[0m\n'
+# Upgrade xbps itself first if needed, then full system upgrade
+xbps-install -Su xbps 2>/dev/null || true
+xbps-install -Su
+
+if command -v vkpurge >/dev/null 2>&1; then
+    # vkpurge list is version-sorted and excludes running + latest-packaged kernels;
+    # keep 1 additional previous kernel as a boot fallback and remove older ones.
+    OLD_KERNELS="$(vkpurge list 2>/dev/null | head -n -1 || true)"
+    if [ -n "$OLD_KERNELS" ]; then
+        printf '\033[1m[+] Pruning superseded kernels from /boot (keeping 1 fallback)...\033[0m\n'
+        # shellcheck disable=SC2086
+        vkpurge rm $OLD_KERNELS
+    fi
+fi
+
+printf '\033[1m[+] Cleaning obsolete package cache...\033[0m\n'
+xbps-remove -Oo
+
+RUNNING="$(uname -r)"
+LATEST="$(ls -1 /usr/lib/modules 2>/dev/null | sort -V | tail -n1 || true)"
+if [ -n "$LATEST" ] && [ "$LATEST" != "$RUNNING" ]; then
+    printf '\033[33m[!] Newer kernel installed (%s vs running %s) — reboot recommended.\033[0m\n' "$LATEST" "$RUNNING"
+else
+    printf '\033[32m[✓] System is up to date (%s).\033[0m\n' "$RUNNING"
+fi

@@ -88,7 +88,15 @@ else
     mkdir -p "${TARGET_HOME}/.config/autostart" "${TARGET_HOME}/Pictures/Screenshots" "${TARGET_HOME}/Pictures/Wallpapers"
 
     # Remove files left behind by earlier versions of this rice
-    rm -f "${TARGET_HOME}/.local/bin/start-clipman.sh" "${TARGET_HOME}/.local/bin/start-nm-applet.sh"
+    rm -f \
+        "${TARGET_HOME}/.local/bin/start-clipman.sh" \
+        "${TARGET_HOME}/.local/bin/start-nm-applet.sh" \
+        "${TARGET_HOME}/.local/bin/wifi-status.sh" \
+        "${TARGET_HOME}/.local/bin/bt-status.sh" \
+        "${TARGET_HOME}/.config/autostart/nm-applet.desktop" \
+        "${TARGET_HOME}/.config/rofi/wifi-menu.sh" \
+        "${TARGET_HOME}/.config/rofi/bluetooth-menu.sh" \
+        "${TARGET_HOME}/.config/rofi/powermenu.sh"
     rm -rf "${TARGET_HOME}"/.config/xfce4/panel/launcher-1[3-5]
 
     # Void launcher desktop entry for panel-1 plugin-1 (opens centered frosted Rofi)
@@ -127,7 +135,11 @@ xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Papirus-Dark"
 xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Bibata-Modern-Classic"
 xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s 22
 xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Inter 10"
-command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" 2>/dev/null || true
+command -v gsettings >/dev/null 2>&1 && {
+    gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" 2>/dev/null || true
+    # Respect TLP boot Bluetooth-off policy; user toggles BT on in 1 click from blueman tray
+    gsettings set org.blueman.plugins.powermanager auto-power-on false 2>/dev/null || true
+}
 
 # XFWM4 theme, built-in compositor (0 extra daemons, instant fullscreen unredirect, no dock/popup shadows), clean Alt+Tab dock, 4 workspaces
 xfconf-query -c xfwm4 -p /general/theme -n -t string -s "Noir-Glass"
@@ -174,8 +186,8 @@ xfconf-query -c xfce4-panel -p /panels -n -t int -t int -t int -s 1 -s 2 -s 3
 xfconf-query -c xfce4-panel -p /panels/dark-mode -n -t bool -s true
 
 # Panel 1 (Top-Left: Void launcher + Docklike + Workspaces), Panel 2 (Dead-Center: Clock),
-# Panel 3 (Top-Right: Clipboard + App Systray | Wi-Fi + Bluetooth + DND + Volume + Battery + Power)
-for spec in "1:p=6;x=0;y=0:1 2 4" "2:p=9;x=${MID_X};y=0:9" "3:p=2;x=${RIGHT_X};y=0:11 6 12 13 14 7 8 10"; do
+# Panel 3 (Top-Right: Clipboard + Native App/Wi-Fi/BT Systray | DND + Night Light + Volume + Battery + Power)
+for spec in "1:p=6;x=0;y=0:1 2 4" "2:p=9;x=${MID_X};y=0:9" "3:p=2;x=${RIGHT_X};y=0:11 6 14 15 7 8 10"; do
     n="${spec%%:*}"; rest="${spec#*:}"; pos="${rest%%:*}"; ids="${rest#*:}"
     P="/panels/panel-${n}"
     xfconf-query -c xfce4-panel -p "${P}/background-style" -n -t int -s 1
@@ -235,20 +247,6 @@ xfconf-query -c xfce4-panel -p /plugins/plugin-10/items -n -t string -a -s "powe
 xfconf-query -c xfce4-panel -p /plugins/plugin-11 -r -R 2>/dev/null || true
 xfconf-query -c xfce4-panel -p /plugins/plugin-11 -n -t string -s "xfce4-clipman-plugin"
 
-xfconf-query -c xfce4-panel -p /plugins/plugin-12 -r -R 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /plugins/plugin-12 -n -t string -s "genmon"
-xfconf-query -c xfce4-panel -p /plugins/plugin-12/command -n -t string -s "$HOME/.local/bin/wifi-status.sh"
-xfconf-query -c xfce4-panel -p /plugins/plugin-12/use-label -n -t bool -s false
-xfconf-query -c xfce4-panel -p /plugins/plugin-12/update-period -n -t int -s 5000
-xfconf-query -c xfce4-panel -p /plugins/plugin-12/enable-single-row -n -t bool -s true
-
-xfconf-query -c xfce4-panel -p /plugins/plugin-13 -r -R 2>/dev/null || true
-xfconf-query -c xfce4-panel -p /plugins/plugin-13 -n -t string -s "genmon"
-xfconf-query -c xfce4-panel -p /plugins/plugin-13/command -n -t string -s "$HOME/.local/bin/bt-status.sh"
-xfconf-query -c xfce4-panel -p /plugins/plugin-13/use-label -n -t bool -s false
-xfconf-query -c xfce4-panel -p /plugins/plugin-13/update-period -n -t int -s 5000
-xfconf-query -c xfce4-panel -p /plugins/plugin-13/enable-single-row -n -t bool -s true
-
 xfconf-query -c xfce4-panel -p /plugins/plugin-14 -r -R 2>/dev/null || true
 xfconf-query -c xfce4-panel -p /plugins/plugin-14 -n -t string -s "genmon"
 xfconf-query -c xfce4-panel -p /plugins/plugin-14/command -n -t string -s "$HOME/.local/bin/dnd-status.sh"
@@ -256,7 +254,14 @@ xfconf-query -c xfce4-panel -p /plugins/plugin-14/use-label -n -t bool -s false
 xfconf-query -c xfce4-panel -p /plugins/plugin-14/update-period -n -t int -s 5000
 xfconf-query -c xfce4-panel -p /plugins/plugin-14/enable-single-row -n -t bool -s true
 
-for n in 15 16 17 18; do
+xfconf-query -c xfce4-panel -p /plugins/plugin-15 -r -R 2>/dev/null || true
+xfconf-query -c xfce4-panel -p /plugins/plugin-15 -n -t string -s "genmon"
+xfconf-query -c xfce4-panel -p /plugins/plugin-15/command -n -t string -s "$HOME/.local/bin/nightlight-status.sh"
+xfconf-query -c xfce4-panel -p /plugins/plugin-15/use-label -n -t bool -s false
+xfconf-query -c xfce4-panel -p /plugins/plugin-15/update-period -n -t int -s 5000
+xfconf-query -c xfce4-panel -p /plugins/plugin-15/enable-single-row -n -t bool -s true
+
+for n in 12 13 16 17 18; do
     xfconf-query -c xfce4-panel -p "/plugins/plugin-${n}" -r -R 2>/dev/null || true
 done
 
@@ -306,9 +311,11 @@ xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>Return" -n 
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>t" -n -t string -s "xfce4-terminal"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>e" -n -t string -s "thunar"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>v" -n -t string -s "xfce4-popup-clipman"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>l" -n -t string -s "xflock4"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>t" -n -t string -s "/usr/local/bin/thermal-profile menu"
-xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>x" -n -t string -s "$HOME/.config/rofi/powermenu.sh"
-xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>b" -n -t string -s "$HOME/.config/rofi/bluetooth-menu.sh"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>x" -n -t string -s "$HOME/.local/bin/noir-power-menu.py"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>b" -n -t string -s "blueman-manager"
+xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>g" -n -t string -s "$HOME/.local/bin/nightlight-toggle.sh"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>w" -n -t string -s "$HOME/.config/rofi/wallpaper-menu.sh"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super>n" -n -t string -s "$HOME/.local/bin/dnd-toggle.sh"
 xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Super><Shift>n" -n -t string -s "dunstctl history-pop"
@@ -334,11 +341,13 @@ for i in 1 2 3 4; do
 done
 
 if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
-    # Restart live WM (built-in compositor), notifications, xcape, widgets, panel & desktop
+    # Restart live WM (built-in compositor), notifications, xcape, widgets, panel, applets & desktop
     pkill -u "$(id -u)" xfce4-notifyd 2>/dev/null || true
     pkill -u "$(id -u)" dunst 2>/dev/null || true
     pkill -u "$(id -u)" picom 2>/dev/null || true
     pkill -u "$(id -u)" xcape 2>/dev/null || true
+    pkill -u "$(id -u)" -x nm-applet 2>/dev/null || true
+    pkill -u "$(id -u)" -f "[b]lueman-applet" 2>/dev/null || true
     # (never `pkill -f` a pattern that also appears in this script: it would kill this very shell)
     [ -r "${XDG_RUNTIME_DIR:-/tmp}/auto-compositor.pid" ] && kill "$(cat "${XDG_RUNTIME_DIR:-/tmp}/auto-compositor.pid")" 2>/dev/null || true
     pkill -u "$(id -u)" -x auto-compositor 2>/dev/null || true
@@ -351,6 +360,9 @@ if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
     "$HOME/.config/conky/start.sh"
     nohup xfce4-panel >/dev/null 2>&1 </dev/null &
     sleep 1
+    pgrep -u "$(id -u)" -x xfce4-screensaver >/dev/null || nohup xfce4-screensaver >/dev/null 2>&1 </dev/null &
+    command -v nm-applet >/dev/null 2>&1 && nohup nm-applet --indicator >/dev/null 2>&1 </dev/null &
+    command -v blueman-applet >/dev/null 2>&1 && nohup blueman-applet >/dev/null 2>&1 </dev/null &
     xfdesktop --reload
 fi
 ' || warn "Failed to apply Noir Glass XFCE settings."
