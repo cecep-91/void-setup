@@ -412,16 +412,16 @@ if [ "${NOIR_LIVE_SESSION:-0}" = "1" ]; then
     nohup xfwm4 --replace >/dev/null 2>&1 </dev/null &
     sleep 1
     nohup dunst >/dev/null 2>&1 </dev/null &
-    xcape -e "Super_L=Alt_L|F1"
+    xcape -e "Super_L=Alt_L|F1" >/dev/null 2>&1 </dev/null
     nohup "$HOME/.local/bin/auto-compositor.sh" >/dev/null 2>&1 </dev/null &
-    "$HOME/.local/bin/start-gestures.sh" >/dev/null 2>&1 || true
-    "$HOME/.config/conky/start.sh"
+    "$HOME/.local/bin/start-gestures.sh" >/dev/null 2>&1 </dev/null || true
+    "$HOME/.config/conky/start.sh" >/dev/null 2>&1 </dev/null
     nohup xfce4-panel >/dev/null 2>&1 </dev/null &
     sleep 1
-    pgrep -u "$(id -u)" -x xfce4-screensaver >/dev/null || nohup xfce4-screensaver >/dev/null 2>&1 </dev/null &
+    pgrep -u "$(id -u)" -f "[x]fce4-screensaver" >/dev/null || nohup xfce4-screensaver >/dev/null 2>&1 </dev/null &
     command -v nm-applet >/dev/null 2>&1 && nohup nm-applet --indicator >/dev/null 2>&1 </dev/null &
     command -v blueman-applet >/dev/null 2>&1 && nohup blueman-applet >/dev/null 2>&1 </dev/null &
-    xfdesktop --reload
+    xfdesktop --reload >/dev/null 2>&1 </dev/null
 fi
 ' || warn "Failed to apply Noir Glass XFCE settings."
 
