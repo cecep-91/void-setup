@@ -108,7 +108,7 @@ else
     mkdir -p /etc/sv/zramen /etc/sv/earlyoom /etc/cron.weekly
     cat <<'CONF' > /etc/sv/zramen/conf
 export ZRAM_COMP_ALGORITHM=zstd
-export ZRAM_SIZE=50
+export ZRAM_SIZE=100
 CONF
     cat <<'CONF' > /etc/sv/earlyoom/conf
 OPTS="-r 0 -m 4 -s 10 --avoid ^(Xorg|xfwm4|xfce4-session|xfce4-panel|sshd)$"
