@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 MODULES=(
     "repos:modules/00-repos.sh:Void Fastly mirrors + nonfree/multilib repositories"
     "base:modules/10-base.sh:Services, PipeWire (no mic suspend), NetworkManager + low-latency Wi-Fi, TLP, thermal-profile, chrony, zram, UFW, SSH"
-    "desktop:modules/20-desktop.sh:Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, input defaults)"
+    "desktop:modules/20-desktop.sh:Minimal GNOME 48 Wayland (gnome-core, GDM, GNOME Terminal, Nautilus, Firefox, mpv, exFAT, idle daemon trim)"
     "nvidia:modules/30-nvidia-hybrid.sh:Hybrid NVIDIA (nvidia580, RTD3 D3cold 0W sleep, PAT, prime-run, dracut/GRUB)"
     "rice:modules/40-rice.sh:Stealth monochrome GNOME dconf, Inter/Fira Code, Papirus-Dark grey, Bibata cursor, Fish/Starship, 4K wallpapers"
     "gaming:modules/50-gaming.sh:Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl"

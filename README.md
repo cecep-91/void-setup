@@ -47,9 +47,9 @@ void-noir-glass/
 ├── modules/
 │   ├── 00-repos.sh                          # Nonfree/multilib repos + Fastly CDN mirrors
 │   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, UFW
-│   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, idle daemon trim)
+│   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, GNOME Terminal, Nautilus, Firefox, mpv, exFAT, idle daemon trim)
 │   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
-│   ├── 40-rice.sh                           # Orchis-Orange-Dark (GTK3/4/Shell), 6 golden GNOME extensions + settings (headless-safe), fonts, Fish/Starship, 4K wallpapers
+│   ├── 40-rice.sh                           # Orchis-Orange-Dark pitch-black floating panel, 6 golden GNOME extensions + settings, fonts, Fish/Starship, wallpaper
 │   └── 50-gaming.sh                         # Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl
 ├── configs/
 │   ├── dracut/nvidia.conf                   # Omit nouveau & early NVIDIA modules from initramfs
@@ -101,7 +101,7 @@ void-noir-glass/
 | Shortcut | Action |
 | :--- | :--- |
 | `Super` | GNOME Overview (apps, open windows, search, workspaces) |
-| `Super + Enter` or `Ctrl + Alt + T` | Open `Ptyxis` terminal (`z <dir>` jumps via `zoxide`, `ll` via `eza`) |
+| `Super + Enter` or `Ctrl + Alt + T` | Open `GNOME Terminal` (`z <dir>` jumps via `zoxide`, `ll` via `eza`) |
 | `Super + E` | Open `Nautilus` Files (`Space` triggers `sushi` QuickLook preview) |
 | `Super + T` | Open Thermal Profile picker (`balanced` / `cool-game` / `quiet` / `stock`) |
 | `Super + L` | Lock screen immediately |

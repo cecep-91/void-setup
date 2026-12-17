@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Module 20: Minimal GNOME 48 Wayland (gnome-core + GDM) + Intel/AMD graphics +
-# native GNOME core apps (Ptyxis, Nautilus, Loupe, Papers, Text Editor, File Roller) +
+# native GNOME core apps (GNOME Terminal, Nautilus, Loupe, Papers, Text Editor, File Roller) +
 # Firefox, mpv, exFAT/NTFS/MTP/SMB/AFC drives, CLI power tools & native input/power defaults.
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
@@ -15,7 +15,7 @@ log "Module 20: Installing minimal GNOME 48 Wayland (gnome-core + GDM), GPU driv
 xbps_install \
     gnome-core gdm gnome-tweaks \
     mesa-dri vulkan-loader \
-    ptyxis loupe papers gnome-text-editor file-roller gnome-calculator gnome-system-monitor \
+    gnome-terminal loupe papers gnome-text-editor file-roller gnome-calculator gnome-system-monitor \
     firefox mpv \
     udisks2 exfatprogs ntfs-3g gvfs-mtp gvfs-smb xdg-user-dirs \
     zip unzip 7zip zstd bzip2 xz gzip \

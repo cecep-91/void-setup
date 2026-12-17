@@ -35,34 +35,35 @@ elif [ ! -d /usr/share/icons/Bibata-Modern-Classic ]; then
     rm -f /tmp/bibata.tar.xz
 fi
 
-# 3 curated dark-backdrop 4K wallpapers
-log "Ensuring curated dark 4K wallpapers exist in /usr/share/backgrounds/..."
+# Default wallpaper (bundled from golden host for clean contrast against pitch-black Orchis) + curated extras
+log "Installing default wallpaper and dark 4K extras in /usr/share/backgrounds/..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] fetch noir-minimal-5k.jpg, noir-anime-4k.jpg, oled-astolfo-4k.png"
+    info "[dry-run] install assets/wallpaper.jpg -> /usr/share/backgrounds/noir-default.jpg"
 else
     mkdir -p /usr/share/backgrounds
+    if [ -f "${REPO_ROOT}/assets/wallpaper.jpg" ]; then
+        install -Dm0644 "${REPO_ROOT}/assets/wallpaper.jpg" /usr/share/backgrounds/noir-default.jpg
+    fi
     [ -s /usr/share/backgrounds/noir-minimal-5k.jpg ] || \
         curl -fsSL -o /usr/share/backgrounds/noir-minimal-5k.jpg "https://w.wallhaven.cc/full/md/wallhaven-mdjrqy.jpg"
     [ -s /usr/share/backgrounds/noir-anime-4k.jpg ] || \
         curl -fsSL -o /usr/share/backgrounds/noir-anime-4k.jpg   "https://w.wallhaven.cc/full/zm/wallhaven-zmkwmv.jpg"
-    [ -s /usr/share/backgrounds/oled-astolfo-4k.png ] || \
-        curl -fsSL -o /usr/share/backgrounds/oled-astolfo-4k.png "https://w.wallhaven.cc/full/e7/wallhaven-e72kv8.png"
     chmod 644 /usr/share/backgrounds/*
 fi
 
-# Orchis dark themes (all dark accents, default Orchis-Orange-Dark: floating pill panel, Void logo, macOS buttons, primary & submenu)
-log "Installing Orchis dark themes (-t all -s standard -i void -c dark --tweaks primary macos submenu)..."
+# Orchis pitch-black dark themes (all dark accents, default Orchis-Orange-Dark: floating pill panel, Void logo, macOS buttons, black, primary & submenu)
+log "Installing Orchis pitch-black dark themes (-t all -s standard -i void -c dark --tweaks black primary macos submenu)..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] install Orchis dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Orange-Dark)"
+    info "[dry-run] install Orchis pitch-black dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Orange-Dark)"
 else
-    if [ ! -f /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard ]; then
+    if [ ! -f /usr/share/themes/Orchis-Orange-Dark/.void-noir-black ]; then
         rm -rf /tmp/orchis-dl /usr/share/themes/Orchis*
         mkdir -p /tmp/orchis-dl /usr/share/themes
         curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/heads/master.tar.gz" \
             | tar -xzf - -C /tmp/orchis-dl --strip-components=1
-        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t all -s standard -i void -c dark --tweaks primary macos submenu >/dev/null
+        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t all -s standard -i void -c dark --tweaks black primary macos submenu >/dev/null
         rm -rf /tmp/orchis-dl
-        touch /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard
+        touch /usr/share/themes/Orchis-Orange-Dark/.void-noir-black
         chmod -R a+rX /usr/share/themes/Orchis*
     fi
     rm -f "${TARGET_HOME}/.config/gtk-3.0/settings.ini" "${TARGET_HOME}/.config/gtk-4.0/settings.ini"
@@ -247,12 +248,15 @@ gsettings set org.gnome.desktop.interface show-battery-percentage true
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['AlphabeticalAppGrid@stuarthayhurst', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com', 'user-theme@gnome-shell-extensions.gcampax.github.com']"
 
-# Dark 4K wallpaper (light + dark + lock screen)
-WALL='file:///usr/share/backgrounds/noir-minimal-5k.jpg'
+# Default wallpaper (light + dark + lock screen)
+WALL='file:///usr/share/backgrounds/noir-default.jpg'
 gsettings set org.gnome.desktop.background picture-uri "$WALL"
 gsettings set org.gnome.desktop.background picture-uri-dark "$WALL"
 gsettings set org.gnome.desktop.background picture-options 'zoom'
 gsettings set org.gnome.desktop.screensaver picture-uri "$WALL"
+
+# GNOME Terminal: inherit system Orchis pitch-black theme colors
+dconf write /org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9/use-theme-colors "true"
 
 # Clean window buttons & keyboard ergonomics
 gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
@@ -264,7 +268,7 @@ for i in 1 2 3 4; do
     gsettings set org.gnome.desktop.wm.keybindings "move-to-workspace-${i}" "['<Super><Shift>${i}']"
 done
 
-# Custom shortcuts: Super+Return / Ctrl+Alt+T (Ptyxis), Super+E (Nautilus), Super+T (Thermal Profile)
+# Custom shortcuts: Super+Return / Ctrl+Alt+T (GNOME Terminal), Super+E (Nautilus), Super+T (Thermal Profile)
 BASE="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings"
 gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \
     "['${BASE}/custom0/', '${BASE}/custom1/', '${BASE}/custom2/', '${BASE}/custom3/']"
@@ -276,8 +280,8 @@ set_kb() {
     gsettings set "$p" command "$cmd"
     gsettings set "$p" binding "$bind"
 }
-set_kb 0 "Terminal"        "ptyxis"                              "<Super>Return"
-set_kb 1 "Terminal (Alt)"  "ptyxis"                              "<Primary><Alt>t"
+set_kb 0 "Terminal"        "gnome-terminal"                      "<Super>Return"
+set_kb 1 "Terminal (Alt)"  "gnome-terminal"                      "<Primary><Alt>t"
 set_kb 2 "Files"           "nautilus"                            "<Super>e"
 set_kb 3 "Thermal Profile" "/usr/local/bin/thermal-profile menu" "<Super>t"
 GSETTINGS
