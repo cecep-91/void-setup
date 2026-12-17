@@ -46,16 +46,16 @@ void-noir-glass/
 ├── lib/common.sh                            # Logging, xbps/runit/GRUB wrappers, live-or-headless D-Bus gsettings (run_user_dbus)
 ├── modules/
 │   ├── 00-repos.sh                          # Nonfree/multilib repos + Fastly CDN mirrors
-│   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, avahi, UFW
-│   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, input defaults)
+│   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, UFW
+│   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, idle daemon trim)
 │   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
-│   ├── 40-rice.sh                           # Orchis-Orange-Dark (GTK3/4/Shell), 7 golden GNOME extensions + settings (headless-safe), fonts, Fish/Starship, 4K wallpapers
+│   ├── 40-rice.sh                           # Orchis-Orange-Dark (GTK3/4/Shell), 6 golden GNOME extensions + settings (headless-safe), fonts, Fish/Starship, 4K wallpapers
 │   └── 50-gaming.sh                         # Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl
 ├── configs/
 │   ├── dracut/nvidia.conf                   # Omit nouveau & early NVIDIA modules from initramfs
 │   ├── elogind/20-thermal-profile.sh        # Re-apply saved CPU/GPU thermal limits after resume
 │   ├── gamemode/gamemode.ini                # GameMode renice (+10), I/O priority 0, governor hints
-│   ├── gnome/extensions.dconf               # Portable golden dconf settings (Blur my Shell, Caffeine, Clipboard, Resource Monitor, User Themes)
+│   ├── gnome/extensions.dconf               # Portable golden dconf settings (Blur my Shell, Caffeine, Clipboard, User Themes)
 │   ├── limits/99-gaming.conf                # PAM ulimits: nofile=524288, memlock=2GiB, nice -10 (@gamemode/@wheel)
 │   ├── mangohud/MangoHud.conf               # Monochrome MangoHud overlay (Right Shift + F12)
 │   ├── modprobe/
@@ -143,7 +143,6 @@ This installer integrates and configures several upstream open-source themes, ic
   - [Blur my Shell](https://github.com/aunetx/blur-my-shell) by Aurélien Hamy (aunetx)
   - [Caffeine](https://github.com/eonpatapon/gnome-shell-extension-caffeine) by Jean-Philippe Braun (eonpatapon)
   - [Clipboard Indicator](https://github.com/Tudmotu/gnome-shell-extension-clipboard-indicator) by Tudmotu
-  - [Resource Monitor](https://github.com/Ory0n/Resource_Monitor) by Ory0n
   - [User Themes](https://gitlab.gnome.org/GNOME/gnome-shell-extensions) by the GNOME Project
 - **Fonts & Shell:** [Inter](https://github.com/rsms/inter), [Fira Code](https://github.com/tonsky/FiraCode), [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), and [Starship](https://github.com/starship/starship)
 - **Base OS & Tools:** [Void Linux](https://voidlinux.org/), [TLP](https://linrunner.de/tlp/), [PipeWire](https://pipewire.org/), [MangoHud](https://github.com/flightlessmango/MangoHud), [GameMode](https://github.com/FeralInteractive/gamemode), and [gamescope](https://github.com/ValveSoftware/gamescope)

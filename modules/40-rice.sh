@@ -14,7 +14,7 @@ resolve_target_user
 log "Module 40: Installing Orchis-Orange-Dark, golden GNOME extensions, fonts, icons, cursor & shell..."
 
 xbps_install \
-    fish-shell starship qt5ct qt6ct libgtop sassc \
+    fish-shell starship qt5ct qt6ct sassc \
     papirus-icon-theme papirus-folders adwaita-icon-theme \
     font-inter font-firacode nerd-fonts-symbols-ttf noto-fonts-ttf dejavu-fonts-ttf
 
@@ -72,10 +72,10 @@ else
     fi
 fi
 
-# Golden set of 7 GNOME extensions (installed headlessly via extensions.gnome.org API — never needs running Shell D-Bus)
+# Golden set of 6 GNOME extensions (installed headlessly via extensions.gnome.org API — zero periodic timer wakeups)
 log "Installing golden GNOME extensions (headless-safe)..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] download & compile schemas for 6 EGO extensions + enable system user-theme"
+    info "[dry-run] download & compile schemas for 5 EGO extensions + enable system user-theme"
 else
     SHELL_MAJOR="$(gnome-shell --version 2>/dev/null | awk '{print int($3)}' || echo 48)"
     [ -n "$SHELL_MAJOR" ] && [ "$SHELL_MAJOR" -gt 0 ] 2>/dev/null || SHELL_MAJOR=48
@@ -93,7 +93,6 @@ uuids = [
     "blur-my-shell@aunetx",
     "caffeine@patapon.info",
     "clipboard-indicator@tudmotu.com",
-    "Resource_Monitor@Ory0n",
 ]
 
 for uuid in uuids:
@@ -242,9 +241,9 @@ gsettings set org.gnome.desktop.interface clock-show-weekday true
 gsettings set org.gnome.desktop.interface clock-show-date true
 gsettings set org.gnome.desktop.interface show-battery-percentage true
 
-# Enable golden 7 extensions + load portable golden settings via dconf (works headlessly without system schemas)
+# Enable golden 6 extensions + load portable golden settings via dconf (works headlessly without system schemas)
 gsettings set org.gnome.shell disable-user-extensions false
-gsettings set org.gnome.shell enabled-extensions "['AlphabeticalAppGrid@stuarthayhurst', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com', 'Resource_Monitor@Ory0n', 'user-theme@gnome-shell-extensions.gcampax.github.com']"
+gsettings set org.gnome.shell enabled-extensions "['AlphabeticalAppGrid@stuarthayhurst', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com', 'user-theme@gnome-shell-extensions.gcampax.github.com']"
 
 # Dark 4K wallpaper (light + dark + lock screen)
 WALL='file:///usr/share/backgrounds/noir-minimal-5k.jpg'
@@ -282,7 +281,7 @@ set_kb 3 "Thermal Profile" "/usr/local/bin/thermal-profile menu" "<Super>t"
 GSETTINGS
 )" || warn "Failed to apply GNOME rice gsettings."
 
-# Load full portable golden extension settings (Blur my Shell, Caffeine, Clipboard Indicator, Resource Monitor, User Themes)
+# Load full portable golden extension settings (Blur my Shell, Caffeine, Clipboard Indicator, User Themes)
 if [ -f "${REPO_ROOT}/configs/gnome/extensions.dconf" ]; then
     EXT_DCONF_PAYLOAD="$(cat "${REPO_ROOT}/configs/gnome/extensions.dconf")"
     run_user_dbus "dconf load /org/gnome/shell/extensions/ <<'DCONF'

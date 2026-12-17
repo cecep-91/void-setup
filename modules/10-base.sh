@@ -13,7 +13,7 @@ log "Module 10: Installing base system, audio, networking, power, logging & secu
 
 xbps_install \
     dbus elogind polkit curl tar xz nano btop fastfetch pciutils \
-    NetworkManager iw iproute2 lsof bluez avahi nss-mdns \
+    NetworkManager iw iproute2 lsof bluez \
     pipewire wireplumber alsa-pipewire rtkit \
     tlp tlp-rdw earlyoom irqbalance \
     chrony zramen socklog-void cronie ufw os-prober btrfs-progs
@@ -78,16 +78,13 @@ install_file "${REPO_ROOT}/configs/elogind/20-thermal-profile.sh" "/etc/elogind/
 install_file "${REPO_ROOT}/configs/elogind/20-thermal-profile.sh" "/etc/zzz.d/resume/60-thermal-profile.sh"         0755
 enable_service tlp
 enable_service bluetoothd
-enable_service avahi-daemon
+disable_service avahi-daemon
 [ "$VENDOR" = "intel" ] && enable_service thermald
 
 if [ "${DRY_RUN}" != "1" ]; then
     rm -f /etc/sudoers.d/thermal-profile
     visudo -cf /etc/sudoers.d/zz-thermal-profile >/dev/null 2>&1 || err "Invalid sudoers file: /etc/sudoers.d/zz-thermal-profile"
     visudo -cf /etc/sudoers.d/zz-battery-limit >/dev/null 2>&1 || err "Invalid sudoers file: /etc/sudoers.d/zz-battery-limit"
-    if [ -f /etc/nsswitch.conf ] && ! grep -Eq '^hosts:.*\<mdns' /etc/nsswitch.conf; then
-        sed -i '/^hosts:/s/\<dns\>/mdns_minimal [NOTFOUND=return] dns/' /etc/nsswitch.conf
-    fi
     if [ -f /etc/rc.local ] && ! grep -q '/usr/local/bin/thermal-profile restore' /etc/rc.local; then
         printf '\n# Apply saved CPU/GPU thermal profile on boot\n/usr/local/bin/thermal-profile restore >/dev/null 2>&1 || true\n' >> /etc/rc.local
     fi
@@ -141,15 +138,14 @@ enable_service socklog-unix
 enable_service nanoklogd
 enable_service cronie
 
-# 5. Firewall (UFW: deny incoming, allow outgoing, rate-limit SSH, allow LAN mDNS). Idempotent: existing rules are kept.
+# 5. Firewall (UFW: deny incoming, allow outgoing, rate-limit SSH). Idempotent: existing rules are kept.
 log "Configuring UFW firewall..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] ufw default deny incoming; allow outgoing; limit 22/tcp; allow 5353/udp; ufw enable"
+    info "[dry-run] ufw default deny incoming; allow outgoing; limit 22/tcp; ufw enable"
 else
     ufw default deny incoming >/dev/null
     ufw default allow outgoing >/dev/null
     ufw limit 22/tcp comment "SSH rate-limited" >/dev/null
-    ufw allow 5353/udp comment "mDNS .local" >/dev/null
     ufw --force enable >/dev/null
 fi
 enable_service ufw

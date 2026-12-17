@@ -16,7 +16,7 @@ xbps_install \
     gnome-core gdm gnome-tweaks \
     mesa-dri vulkan-loader \
     ptyxis loupe papers gnome-text-editor file-roller gnome-calculator gnome-system-monitor \
-    firefox mpv pavucontrol \
+    firefox mpv \
     udisks2 exfatprogs ntfs-3g gvfs-mtp gvfs-smb xdg-user-dirs \
     zip unzip 7zip zstd bzip2 xz gzip \
     ncdu fzf ripgrep fd zoxide bat eza
@@ -53,6 +53,25 @@ if [ "${DRY_RUN}" != "1" ]; then
     su -s /bin/sh - "${TARGET_USER}" -c xdg-user-dirs-update 2>/dev/null || true
 fi
 
+# Trim unused GNOME background daemons (~130-160 MB idle RAM & zero background indexing wakeups)
+log "Disabling unused GNOME background daemons (Tracker indexer, Evolution alarm, Wacom/Printer/Smartcard/Sharing)..."
+if [ "${DRY_RUN}" = "1" ]; then
+    info "[dry-run] write Hidden=true autostart masks in ${TARGET_HOME}/.config/autostart/"
+else
+    mkdir -p "${TARGET_HOME}/.config/autostart"
+    for desk in \
+        localsearch-3.desktop \
+        org.gnome.Evolution-alarm-notify.desktop \
+        org.gnome.SettingsDaemon.PrintNotifications.desktop \
+        org.gnome.SettingsDaemon.Sharing.desktop \
+        org.gnome.SettingsDaemon.Smartcard.desktop \
+        org.gnome.SettingsDaemon.Wacom.desktop; do
+        printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "${desk%.desktop}" \
+            > "${TARGET_HOME}/.config/autostart/${desk}"
+    done
+    chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.config/autostart"
+fi
+
 # Pre-seed native GNOME input, WM, Nautilus, and power/lock defaults (works live or headless TTY)
 log "Applying native GNOME input, windowing, Nautilus & power defaults..."
 run_user_dbus '
@@ -79,6 +98,10 @@ gsettings set org.gnome.mutter dynamic-workspaces true
 gsettings set org.gtk.Settings.FileChooser sort-directories-first true 2>/dev/null || true
 gsettings set org.gtk.gtk4.Settings.FileChooser sort-directories-first true 2>/dev/null || true
 gsettings set org.gnome.nautilus.preferences show-delete-permanently true 2>/dev/null || true
+
+# Disable Tracker3 background file indexing (Nautilus filename search still works)
+gsettings set org.freedesktop.Tracker3.Miner.Files crawling-interval -2 2>/dev/null || true
+gsettings set org.freedesktop.Tracker3.Miner.Files enable-monitors false 2>/dev/null || true
 
 # Clean lock on idle & suspend (native GNOME + GDM)
 gsettings set org.gnome.desktop.screensaver lock-enabled true
