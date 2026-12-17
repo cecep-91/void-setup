@@ -11,7 +11,7 @@ require_root
 require_void
 resolve_target_user
 
-log "Module 40: Installing Orchis-Purple-Dark, golden GNOME extensions, fonts, icons, cursor & shell..."
+log "Module 40: Installing Orchis-Orange-Dark, golden GNOME extensions, fonts, icons, cursor & shell..."
 
 xbps_install \
     fish-shell starship qt5ct qt6ct libgtop sassc \
@@ -50,25 +50,25 @@ else
     chmod 644 /usr/share/backgrounds/*
 fi
 
-# Orchis-Purple-Dark (GTK3, GTK4/libadwaita & GNOME Shell theme)
-log "Installing Orchis-Purple-Dark theme (GTK3, GTK4 & GNOME Shell)..."
+# Orchis-Orange-Dark (GTK3, GTK4/libadwaita & GNOME Shell theme)
+log "Installing Orchis-Orange-Dark theme (GTK3, GTK4 & GNOME Shell)..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] install Orchis-Purple-Dark -> /usr/share/themes/Orchis-Purple-Dark + ~/.config/gtk-4.0 links"
+    info "[dry-run] install Orchis-Orange-Dark -> /usr/share/themes/Orchis-Orange-Dark + ~/.config/gtk-4.0 links"
 else
-    if [ ! -d /usr/share/themes/Orchis-Purple-Dark ]; then
+    if [ ! -d /usr/share/themes/Orchis-Orange-Dark ]; then
         rm -rf /tmp/orchis-dl
         mkdir -p /tmp/orchis-dl /usr/share/themes
         curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/heads/master.tar.gz" \
             | tar -xzf - -C /tmp/orchis-dl --strip-components=1
-        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t purple -c dark --tweaks compact >/dev/null
+        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t orange -c dark --tweaks compact >/dev/null
         rm -rf /tmp/orchis-dl
-        chmod -R a+rX /usr/share/themes/Orchis-Purple-Dark*
+        chmod -R a+rX /usr/share/themes/Orchis-Orange-Dark*
     fi
-    if [ -d /usr/share/themes/Orchis-Purple-Dark/gtk-4.0 ]; then
+    if [ -d /usr/share/themes/Orchis-Orange-Dark/gtk-4.0 ]; then
         mkdir -p "${TARGET_HOME}/.config/gtk-4.0"
-        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/assets       "${TARGET_HOME}/.config/gtk-4.0/assets"
-        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/gtk.css      "${TARGET_HOME}/.config/gtk-4.0/gtk.css"
-        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/gtk-dark.css "${TARGET_HOME}/.config/gtk-4.0/gtk-dark.css"
+        ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/assets       "${TARGET_HOME}/.config/gtk-4.0/assets"
+        ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/gtk.css      "${TARGET_HOME}/.config/gtk-4.0/gtk.css"
+        ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/gtk-dark.css "${TARGET_HOME}/.config/gtk-4.0/gtk-dark.css"
     fi
 fi
 
@@ -225,10 +225,10 @@ fi
 # Apply native GNOME dark appearance, typography, wallpaper & keyboard ergonomics
 log "Applying GNOME dark theme, Inter/Fira Code fonts, wallpaper & shortcuts..."
 run_user_dbus "$(cat <<'GSETTINGS'
-# Dark mode, Orchis-Purple-Dark, typography, icons & cursor
+# Dark mode, Orchis-Orange-Dark, typography, icons & cursor
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
-gsettings set org.gnome.desktop.interface gtk-theme 'Orchis-Purple-Dark'
-gsettings set org.gnome.desktop.interface accent-color 'purple' 2>/dev/null || true
+gsettings set org.gnome.desktop.interface gtk-theme 'Orchis-Orange-Dark'
+gsettings set org.gnome.desktop.interface accent-color 'orange' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface font-name 'Inter 10'
 gsettings set org.gnome.desktop.interface document-font-name 'Inter 10'
 gsettings set org.gnome.desktop.interface monospace-font-name 'Fira Code 10.5'
@@ -242,16 +242,9 @@ gsettings set org.gnome.desktop.interface clock-show-weekday true
 gsettings set org.gnome.desktop.interface clock-show-date true
 gsettings set org.gnome.desktop.interface show-battery-percentage true
 
-# Enable golden 7 extensions + pre-seed settings via dconf (works headlessly without installed system schemas)
+# Enable golden 7 extensions + load portable golden settings via dconf (works headlessly without system schemas)
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['AlphabeticalAppGrid@stuarthayhurst', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com', 'Resource_Monitor@Ory0n', 'user-theme@gnome-shell-extensions.gcampax.github.com']"
-dconf write /org/gnome/shell/extensions/user-theme/name "'Orchis-Purple-Dark'"
-dconf write /org/gnome/shell/extensions/blur-my-shell/panel/blur "false"
-dconf write /org/gnome/shell/extensions/blur-my-shell/dash-to-dock/blur "false"
-dconf write /org/gnome/shell/extensions/blur-my-shell/overview/style-components "3"
-dconf write /org/gnome/shell/extensions/caffeine/restore-state "true"
-dconf write /org/gnome/shell/extensions/clipboard-indicator/history-size "100"
-dconf write /org/gnome/shell/extensions/clipboard-indicator/move-item-first "true"
 
 # Dark 4K wallpaper (light + dark + lock screen)
 WALL='file:///usr/share/backgrounds/noir-minimal-5k.jpg'
@@ -288,5 +281,13 @@ set_kb 2 "Files"           "nautilus"                            "<Super>e"
 set_kb 3 "Thermal Profile" "/usr/local/bin/thermal-profile menu" "<Super>t"
 GSETTINGS
 )" || warn "Failed to apply GNOME rice gsettings."
+
+# Load full portable golden extension settings (Blur my Shell, Caffeine, Clipboard Indicator, Resource Monitor, User Themes)
+if [ -f "${REPO_ROOT}/configs/gnome/extensions.dconf" ]; then
+    EXT_DCONF_PAYLOAD="$(cat "${REPO_ROOT}/configs/gnome/extensions.dconf")"
+    run_user_dbus "dconf load /org/gnome/shell/extensions/ <<'DCONF'
+${EXT_DCONF_PAYLOAD}
+DCONF" || warn "Failed to load GNOME extension dconf settings."
+fi
 
 ok "Module 40 (rice) complete."

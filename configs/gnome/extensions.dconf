@@ -1,0 +1,100 @@
+[blur-my-shell]
+pipelines={'pipeline_default': {'name': <'Default'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_000000000000'>, 'params': <{'unscaled_radius': <30>, 'brightness': <0.59999999999999998>}>}>]>}, 'pipeline_migrated_dynamic_blur': {'name': <'Migrated dynamic blur'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_migrated_dynamic_blur'>, 'params': <{'unscaled_radius': <60>, 'brightness': <0.59999999999999998>}>}>]>}, 'pipeline_liquid_glass': {'name': <'Liquid Glass'>, 'effects': <[<{'type': <'luminosity'>, 'id': <'effect_liquid_glass_luminosity'>, 'params': <{'saturation_multiplicator': <1.1000000000000001>}>}>, <{'type': <'refraction'>, 'id': <'effect_liquid_glass_refraction'>, 'params': <{'tint': <0>}>}>, <{'type': <'noise'>, 'id': <'effect_liquid_glass_noise'>, 'params': <{'noise': <0.10000000000000001>}>}>]>}, 'pipeline_vapor_glass': {'name': <'Vapor Glass'>, 'effects': <[<{'type': <'luminosity'>, 'id': <'effect_vapor_glass_luminosity'>, 'params': <{'saturation_multiplicator': <1.1000000000000001>}>}>, <{'type': <'wave'>, 'id': <'effect_vapor_glass_wave'>, 'params': <@a{sv} {}>}>, <{'type': <'refraction'>, 'id': <'effect_vapor_glass_refraction'>, 'params': <{'tint': <0>}>}>, <{'type': <'noise'>, 'id': <'effect_vapor_glass_noise'>, 'params': <{'noise': <0.10000000000000001>}>}>]>}, 'pipeline_classic_light_background': {'name': <'Classic Light Background'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_classic_light_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <0.59999999999999998>}>}>, <{'type': <'color'>, 'id': <'effect_classic_light_color'>, 'params': <{'color': <(1.0, 1.0, 1.0, 0.25)>, 'blend_mode': <17>}>}>]>}, 'pipeline_classic_dark_background': {'name': <'Classic Dark Background'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_classic_dark_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <0.59999999999999998>}>}>, <{'type': <'color'>, 'id': <'effect_classic_dark_color'>, 'params': <{'color': <(0.40000000000000002, 0.40000000000000002, 0.40000000000000002, 0.34999999999999998)>, 'blend_mode': <17>}>}>]>}, 'pipeline_default_light': {'name': <'Default (Light mode)'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_default_light_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <1>}>}>, <{'type': <'color'>, 'id': <'effect_default_light_color'>, 'params': <{'color': <(1.0, 1.0, 1.0, 0.5)>, 'blend_mode': <0>}>}>]>}, 'pipeline_backdrop': {'name': <'Backdrop'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_backdrop_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <1>}>}>]>}}
+rounded-blur-found=false
+settings-version=14
+
+[blur-my-shell/appfolder]
+override-background=true
+pipeline='pipeline_migrated_dynamic_blur'
+pipeline-auto-mode=false
+style-dialogs=0
+
+[blur-my-shell/applications]
+blur=false
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+pipeline-dark='pipeline_default'
+pipeline-light='pipeline_default_light'
+
+[blur-my-shell/coverflow-alt-tab]
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+
+[blur-my-shell/dash-to-dock]
+blur=false
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+static-blur=true
+style-dash-to-dock=2
+
+[blur-my-shell/lockscreen]
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+
+[blur-my-shell/overview]
+override-overview-component-style=true
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+style-components=3
+
+[blur-my-shell/panel]
+blur=false
+contrast-panel=false
+corner-radius=0
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+
+[blur-my-shell/popup]
+blur=false
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+screenshot-corner-radius=36
+style-popup=2
+
+[blur-my-shell/screenshot]
+pipeline='pipeline_default'
+pipeline-auto-mode=false
+
+[blur-my-shell/window-list]
+pipeline='pipeline_migrated_dynamic_blur'
+pipeline-auto-mode=false
+
+[caffeine]
+cli-toggle=true
+indicator-position-max=2
+restore-state=true
+user-enabled=true
+
+[clipboard-indicator]
+cache-size=10
+history-size=100
+move-item-first=true
+
+[resource-monitor]
+cpucolors=['65 0.9647058844566345 0.8274509906768799 0.1764705926179886', '80 1 0.47058823704719543 0', '92 0.8784313797950745 0.10588235408067703 0.1411764770746231']
+cpufrequencycolors=@as []
+cpuloadaveragecolors=@as []
+diskspacecolors=['0 0.8784313797950745 0.10588235408067703 0.1411764770746231', '15 1 0.47058823704719543 0', '30 0.9647058844566345 0.8274509906768799 0.1764705926179886', '50 0.18039216101169586 0.7607843279838562 0.4941176474094391']
+diskspacestatus=false
+diskstatscolors=@as []
+diskstatsstatus=false
+gpucolors=['65 0.9647058844566345 0.8274509906768799 0.1764705926179886', '80 1 0.47058823704719543 0', '92 0.8784313797950745 0.10588235408067703 0.1411764770746231']
+gpudeviceslist=@as []
+gpumemorycolors=@as []
+gpustatus=false
+netautohidestatus=true
+netethcolors=@as []
+netethstatus=true
+netunitmeasure='m'
+netwlancolors=@as []
+ramcolors=['65 0.9647058844566345 0.8274509906768799 0.1764705926179886', '80 1 0.47058823704719543 0', '92 0.8784313797950745 0.10588235408067703 0.1411764770746231']
+swapcolors=['65 0.9647058844566345 0.8274509906768799 0.1764705926179886', '80 1 0.47058823704719543 0', '92 0.8784313797950745 0.10588235408067703 0.1411764770746231']
+thermalcpucolors=['0 0.8784313725490196 0.10588235294117647 0.1411764705882353']
+thermalcpurendermode='step'
+thermalcputemperaturestatus=false
+thermalgpucolors=@as []
+thermalgputemperaturedeviceslist=@as []
+thermaltemperatureunit='c'
+
+[user-theme]
+name='Orchis-Orange-Dark'

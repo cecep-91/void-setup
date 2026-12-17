@@ -49,12 +49,13 @@ void-noir-glass/
 │   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, avahi, UFW
 │   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, input defaults)
 │   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
-│   ├── 40-rice.sh                           # Orchis-Purple-Dark (GTK3/4/Shell), 7 golden GNOME extensions (headless-safe), fonts, Fish/Starship, 4K wallpapers
+│   ├── 40-rice.sh                           # Orchis-Orange-Dark (GTK3/4/Shell), 7 golden GNOME extensions + settings (headless-safe), fonts, Fish/Starship, 4K wallpapers
 │   └── 50-gaming.sh                         # Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl
 ├── configs/
 │   ├── dracut/nvidia.conf                   # Omit nouveau & early NVIDIA modules from initramfs
 │   ├── elogind/20-thermal-profile.sh        # Re-apply saved CPU/GPU thermal limits after resume
 │   ├── gamemode/gamemode.ini                # GameMode renice (+10), I/O priority 0, governor hints
+│   ├── gnome/extensions.dconf               # Portable golden dconf settings (Blur my Shell, Caffeine, Clipboard, Resource Monitor, User Themes)
 │   ├── limits/99-gaming.conf                # PAM ulimits: nofile=524288, memlock=2GiB, nice -10 (@gamemode/@wheel)
 │   ├── mangohud/MangoHud.conf               # Monochrome MangoHud overlay (Right Shift + F12)
 │   ├── modprobe/
@@ -126,3 +127,23 @@ battery-limit 80       # Cap battery charge at 80% for plugged-in desk use (100 
 - **NVIDIA PRIME + 12 GiB persistent shader cache:** `prime-run %command%`
 - **4:3 stretched on Wayland (CS2):** `gamescope -w 1440 -h 1080 -W 1920 -H 1080 -r 144 -f -S stretch -- prime-run %command%`
 - **UE5 / Non-Steam games (Heroic):** use `Proton-CachyOS` with `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`, `__GL_SHADER_DISK_CACHE_SIZE=12884901888`, `PROTON_ENABLE_NVAPI=1`, `PROTON_HIDE_NVIDIA_GPU=0`.
+
+---
+
+## Credits & Upstream Projects
+
+This installer integrates and configures several upstream open-source themes, icons, cursors, fonts, and GNOME Shell extensions (installed directly from their upstream releases/repositories, not re-hosted):
+
+- **GTK / libadwaita / GNOME Shell Theme:** [Orchis-theme](https://github.com/vinceliuice/Orchis-theme) (`Orchis-Orange-Dark`) by vinceliuice (GPL-3.0)
+- **Icons:** [Papirus Icon Theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) & [papirus-folders](https://github.com/PapirusDevelopmentTeam/papirus-folders) by Papirus Development Team (GPL-3.0)
+- **Cursor:** [Bibata Cursor](https://github.com/ful1e5/Bibata_Cursor) (`Bibata-Modern-Classic`) by Abdulkaiz Khatri (GPL-3.0)
+- **GNOME Shell Extensions:**
+  - [Alphabetical App Grid](https://github.com/stuarthayhurst/alphabetical-grid-extension) by Stuart Hayhurst
+  - [AppIndicator and KStatusNotifierItem Support](https://github.com/ubuntu/gnome-shell-extension-appindicator) by Ubuntu / Jonas Kuemmerlin
+  - [Blur my Shell](https://github.com/aunetx/blur-my-shell) by Aurélien Hamy (aunetx)
+  - [Caffeine](https://github.com/eonpatapon/gnome-shell-extension-caffeine) by Jean-Philippe Braun (eonpatapon)
+  - [Clipboard Indicator](https://github.com/Tudmotu/gnome-shell-extension-clipboard-indicator) by Tudmotu
+  - [Resource Monitor](https://github.com/Ory0n/Resource_Monitor) by Ory0n
+  - [User Themes](https://gitlab.gnome.org/GNOME/gnome-shell-extensions) by the GNOME Project
+- **Fonts & Shell:** [Inter](https://github.com/rsms/inter), [Fira Code](https://github.com/tonsky/FiraCode), [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), and [Starship](https://github.com/starship/starship)
+- **Base OS & Tools:** [Void Linux](https://voidlinux.org/), [TLP](https://linrunner.de/tlp/), [PipeWire](https://pipewire.org/), [MangoHud](https://github.com/flightlessmango/MangoHud), [GameMode](https://github.com/FeralInteractive/gamemode), and [gamescope](https://github.com/ValveSoftware/gamescope)
