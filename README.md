@@ -50,7 +50,7 @@ void-noir-glass/
 │   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, GNOME Terminal, Nautilus, Firefox, mpv, exFAT, idle daemon trim)
 │   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
 │   ├── 40-rice.sh                           # Orchis-Orange-Dark floating panel, 6 golden GNOME extensions + settings, fonts, Fish/Starship, wallpaper
-│   └── 50-gaming.sh                         # Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl
+│   └── 50-gaming.sh                         # Steam, Heroic, latest Proton-CachyOS & GE-Proton, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, sysctl
 ├── configs/
 │   ├── dracut/nvidia.conf                   # Omit nouveau & early NVIDIA modules from initramfs
 │   ├── elogind/20-thermal-profile.sh        # Re-apply saved CPU/GPU thermal limits after resume
@@ -145,4 +145,4 @@ This installer integrates and configures several upstream open-source themes, ic
   - [Clipboard Indicator](https://github.com/Tudmotu/gnome-shell-extension-clipboard-indicator) by Tudmotu
   - [User Themes](https://gitlab.gnome.org/GNOME/gnome-shell-extensions) by the GNOME Project
 - **Fonts & Shell:** [Inter](https://github.com/rsms/inter), [Fira Code](https://github.com/tonsky/FiraCode), [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), and [Starship](https://github.com/starship/starship)
-- **Base OS & Tools:** [Void Linux](https://voidlinux.org/), [TLP](https://linrunner.de/tlp/), [PipeWire](https://pipewire.org/), [MangoHud](https://github.com/flightlessmango/MangoHud), [GameMode](https://github.com/FeralInteractive/gamemode), and [gamescope](https://github.com/ValveSoftware/gamescope)
+- **Base OS & Gaming Tools:** [Void Linux](https://voidlinux.org/), [TLP](https://linrunner.de/tlp/), [PipeWire](https://pipewire.org/), [Heroic Games Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher), [Proton-CachyOS](https://github.com/CachyOS/proton-cachyos), [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom), [MangoHud](https://github.com/flightlessmango/MangoHud), [GameMode](https://github.com/FeralInteractive/gamemode), and [gamescope](https://github.com/ValveSoftware/gamescope)

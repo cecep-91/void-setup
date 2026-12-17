@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Module 50: Gaming stack & optimizations:
-# - Steam + 32-bit drivers (auto-matches the detected Intel/AMD/NVIDIA GPUs + Mesa/Vulkan/PipeWire)
+# - Steam + Heroic Games Launcher + latest Proton-CachyOS & GE-Proton (fetched dynamically via GitHub API)
+# - 32-bit drivers (auto-matches the detected Intel/AMD/NVIDIA GPUs + Mesa/Vulkan/PipeWire)
 # - gamescope (Wayland 4:3/custom resolution scaling), GameMode, MangoHud (stealth monochrome), Vulkan-Tools
 # - Native Discord (no autostart, optional via INSTALL_DISCORD=0)
 # - Sysctl (vm.max_map_count, RAM-scaled min_free_kbytes), PAM limits, watchdog off
@@ -156,6 +157,122 @@ p.write_text(json.dumps(d, indent=2) + "\n")
     fi
 else
     info "Skipping Discord installation (--no-discord)."
+fi
+
+# 4. Heroic Games Launcher (latest release from GitHub API -> /opt/heroic)
+log "Ensuring latest Heroic Games Launcher is installed in /opt/heroic..."
+if [ "${DRY_RUN}" = "1" ]; then
+    info "[dry-run] fetch latest Heroic-*-linux-x64.tar.xz -> /opt/heroic, /usr/local/bin/heroic, heroic.desktop"
+else
+    HEROIC_INFO="$(/usr/bin/python3 - <<'PY'
+import json, urllib.request
+req = urllib.request.Request(
+    "https://api.github.com/repos/Heroic-Games-Launcher/HeroicGamesLauncher/releases/latest",
+    headers={"User-Agent": "void-noir-glass/1.0"},
+)
+with urllib.request.urlopen(req, timeout=20) as r:
+    data = json.loads(r.read().decode("utf-8"))
+tag = data.get("tag_name", "")
+url = next((a["browser_download_url"] for a in data.get("assets", []) if a["name"].endswith("-linux-x64.tar.xz")), "")
+if tag and url:
+    print(f"{tag}|{url}")
+PY
+)" || true
+    if [ -n "$HEROIC_INFO" ]; then
+        HEROIC_TAG="${HEROIC_INFO%%|*}"
+        HEROIC_URL="${HEROIC_INFO#*|}"
+        CUR_TAG="$(cat /opt/heroic/.version 2>/dev/null || true)"
+        if [ ! -x /opt/heroic/heroic ] || [ "$CUR_TAG" != "$HEROIC_TAG" ]; then
+            info "Downloading Heroic ${HEROIC_TAG}..."
+            rm -rf /tmp/heroic-dl
+            mkdir -p /tmp/heroic-dl /opt/heroic
+            curl -fSL "$HEROIC_URL" -o /tmp/heroic-dl/heroic.tar.xz
+            rm -rf /opt/heroic/*
+            tar -xJf /tmp/heroic-dl/heroic.tar.xz -C /opt/heroic --strip-components=1
+            printf '%s\n' "$HEROIC_TAG" > /opt/heroic/.version
+            chmod -R a+rX /opt/heroic
+            rm -rf /tmp/heroic-dl
+        fi
+        ln -sfn /opt/heroic/heroic /usr/local/bin/heroic
+        if [ -f /opt/heroic/resources/app.asar.unpacked/build/icon.png ]; then
+            install -Dm0644 /opt/heroic/resources/app.asar.unpacked/build/icon.png /usr/share/icons/hicolor/512x512/apps/heroic.png
+        fi
+        cat <<'EOF' > /usr/share/applications/heroic.desktop
+[Desktop Entry]
+Name=Heroic Games Launcher
+Comment=Native Games Launcher for Epic, GOG, Amazon, and Sideloaded Games
+Exec=/usr/local/bin/heroic %U
+Icon=heroic
+Terminal=false
+Type=Application
+Categories=Game;
+MimeType=x-scheme-handler/heroic;
+StartupWMClass=Heroic
+EOF
+        update-desktop-database /usr/share/applications 2>/dev/null || true
+    else
+        warn "Could not query latest Heroic release from GitHub — skipping."
+    fi
+fi
+
+# 5. Latest Proton-CachyOS (auto x86_64_v3 on AVX2/BMI2/FMA CPUs) & GE-Proton -> Steam/Heroic compatibilitytools.d
+log "Ensuring latest Proton-CachyOS and GE-Proton are installed in Steam compatibilitytools.d..."
+if [ "${DRY_RUN}" = "1" ]; then
+    info "[dry-run] fetch latest CachyOS/proton-cachyos & GloriousEggroll/proton-ge-custom -> ${TARGET_HOME}/.local/share/Steam/compatibilitytools.d/"
+else
+    COMPAT_DIR="${TARGET_HOME}/.local/share/Steam/compatibilitytools.d"
+    mkdir -p "$COMPAT_DIR"
+    /usr/bin/python3 - "$COMPAT_DIR" <<'PY'
+import json, pathlib, subprocess, sys, tempfile, urllib.request
+
+compat = pathlib.Path(sys.argv[1])
+cpuinfo = pathlib.Path("/proc/cpuinfo").read_text(errors="ignore")
+flags = set(cpuinfo.split())
+use_v3 = {"avx2", "bmi2", "fma"}.issubset(flags)
+
+def latest_asset(repo, matcher):
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/releases/latest",
+        headers={"User-Agent": "void-noir-glass/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    for a in data.get("assets", []):
+        if matcher(a["name"]):
+            return a["name"], a["browser_download_url"]
+    return None, None
+
+targets = [
+    ("CachyOS/proton-cachyos", lambda n: (
+        n.endswith("-x86_64_v3.tar.xz") if use_v3 else n.endswith("-x86_64.tar.xz")
+    ) and "-llvm" not in n),
+    ("GloriousEggroll/proton-ge-custom", lambda n: (
+        n.endswith(".tar.gz") and "aarch64" not in n and "arm64" not in n
+    )),
+]
+
+for repo, matcher in targets:
+    try:
+        name, url = latest_asset(repo, matcher)
+    except Exception as e:
+        print(f"    [!] Failed to query {repo}: {e}")
+        continue
+    if not name or not url:
+        print(f"    [!] No matching asset in {repo}")
+        continue
+    stem = name.removesuffix(".tar.xz").removesuffix(".tar.gz")
+    if (compat / stem).is_dir():
+        print(f"    already installed: {stem}")
+        continue
+    print(f"    downloading {name}...")
+    with tempfile.TemporaryDirectory(prefix="proton-dl-") as td:
+        arc = pathlib.Path(td) / name
+        subprocess.run(["curl", "-fSL", url, "-o", str(arc)], check=True)
+        subprocess.run(["tar", "-xf", str(arc), "-C", str(compat)], check=True)
+    print(f"    installed: {stem}")
+PY
+    chown "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.local" "${TARGET_HOME}/.local/share"
+    chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.local/share/Steam"
 fi
 
 ok "Module 50 (gaming) complete."
