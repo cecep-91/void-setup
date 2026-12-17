@@ -57,7 +57,7 @@ void-noir-glass/
 │   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, UFW
 │   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, GNOME Terminal, Nautilus, Firefox, mpv, exFAT, idle daemon trim)
 │   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
-│   ├── 40-rice.sh                           # Orchis-Orange-Dark floating panel, 6 golden GNOME extensions + settings, fonts, Fish/Starship, wallpaper
+│   ├── 40-rice.sh                           # Orchis-Purple-Dark floating panel, 6 golden GNOME extensions + settings, fonts, Fish/Starship, wallpaper
 │   └── 50-gaming.sh                         # Steam, Heroic, latest Proton-CachyOS & GE-Proton, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, sysctl
 ├── configs/
 │   ├── dracut/nvidia.conf                   # Omit nouveau & early NVIDIA modules from initramfs
@@ -142,7 +142,7 @@ battery-limit 80       # Cap battery charge at 80% for plugged-in desk use (100 
 
 This installer integrates and configures several upstream open-source themes, icons, cursors, fonts, and GNOME Shell extensions (installed directly from their upstream releases/repositories, not re-hosted):
 
-- **GTK / libadwaita / GNOME Shell Theme:** [Orchis-theme](https://github.com/vinceliuice/Orchis-theme) (`Orchis-Orange-Dark`) by vinceliuice (GPL-3.0)
+- **GTK / libadwaita / GNOME Shell Theme:** [Orchis-theme](https://github.com/vinceliuice/Orchis-theme) (`Orchis-Purple-Dark`) by vinceliuice (GPL-3.0)
 - **Icons:** [Papirus Icon Theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) & [papirus-folders](https://github.com/PapirusDevelopmentTeam/papirus-folders) by Papirus Development Team (GPL-3.0)
 - **Cursor:** [Bibata Cursor](https://github.com/ful1e5/Bibata_Cursor) (`Bibata-Modern-Classic`) by Abdulkaiz Khatri (GPL-3.0)
 - **GNOME Shell Extensions:**

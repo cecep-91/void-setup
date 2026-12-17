@@ -11,7 +11,7 @@ require_root
 require_void
 resolve_target_user
 
-log "Module 40: Installing Orchis-Orange-Dark, golden GNOME extensions, fonts, icons, cursor & shell..."
+log "Module 40: Installing Orchis-Purple-Dark, golden GNOME extensions, fonts, icons, cursor & shell..."
 
 xbps_install \
     fish-shell starship qt5ct qt6ct sassc \
@@ -51,27 +51,27 @@ else
     chmod 644 /usr/share/backgrounds/*
 fi
 
-# Orchis dark themes (all dark accents, default Orchis-Orange-Dark: floating pill panel, Void logo, macOS buttons, primary & submenu)
+# Orchis dark themes (all dark accents, default Orchis-Purple-Dark: floating pill panel, Void logo, macOS buttons, primary & submenu)
 log "Installing Orchis dark themes (-t all -s standard -i void -c dark --tweaks primary macos submenu)..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] install Orchis dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Orange-Dark)"
+    info "[dry-run] install Orchis dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Purple-Dark)"
 else
-    if [ ! -f /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard ]; then
+    if [ ! -f /usr/share/themes/Orchis-Purple-Dark/.void-noir-standard ]; then
         rm -rf /tmp/orchis-dl /usr/share/themes/Orchis*
         mkdir -p /tmp/orchis-dl /usr/share/themes
         curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/heads/master.tar.gz" \
             | tar -xzf - -C /tmp/orchis-dl --strip-components=1
         bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t all -s standard -i void -c dark --tweaks primary macos submenu >/dev/null
         rm -rf /tmp/orchis-dl
-        touch /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard
+        touch /usr/share/themes/Orchis-Purple-Dark/.void-noir-standard
         chmod -R a+rX /usr/share/themes/Orchis*
     fi
     rm -f "${TARGET_HOME}/.config/gtk-3.0/settings.ini" "${TARGET_HOME}/.config/gtk-4.0/settings.ini"
-    if [ -d /usr/share/themes/Orchis-Orange-Dark/gtk-4.0 ]; then
+    if [ -d /usr/share/themes/Orchis-Purple-Dark/gtk-4.0 ]; then
         mkdir -p "${TARGET_HOME}/.config/gtk-4.0"
-        ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/assets       "${TARGET_HOME}/.config/gtk-4.0/assets"
-        ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/gtk.css      "${TARGET_HOME}/.config/gtk-4.0/gtk.css"
-        ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/gtk-dark.css "${TARGET_HOME}/.config/gtk-4.0/gtk-dark.css"
+        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/assets       "${TARGET_HOME}/.config/gtk-4.0/assets"
+        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/gtk.css      "${TARGET_HOME}/.config/gtk-4.0/gtk.css"
+        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/gtk-dark.css "${TARGET_HOME}/.config/gtk-4.0/gtk-dark.css"
     fi
 fi
 
@@ -227,10 +227,10 @@ fi
 # Apply native GNOME dark appearance, typography, wallpaper & keyboard ergonomics
 log "Applying GNOME dark theme, Inter/Fira Code fonts, wallpaper & shortcuts..."
 run_user_dbus "$(cat <<'GSETTINGS'
-# Dark mode, Orchis-Orange-Dark, typography, icons & cursor
+# Dark mode, Orchis-Purple-Dark, typography, icons & cursor
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
-gsettings set org.gnome.desktop.interface gtk-theme 'Orchis-Orange-Dark'
-gsettings set org.gnome.desktop.interface accent-color 'orange' 2>/dev/null || true
+gsettings set org.gnome.desktop.interface gtk-theme 'Orchis-Purple-Dark'
+gsettings set org.gnome.desktop.interface accent-color 'purple' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface font-name 'Inter 10'
 gsettings set org.gnome.desktop.interface document-font-name 'Inter 10'
 gsettings set org.gnome.desktop.interface monospace-font-name 'Fira Code 10.5'

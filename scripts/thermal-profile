@@ -252,7 +252,7 @@ open_menu() {
         pick="$(zenity --list --radiolist \
             --title="Thermal Profile" \
             --text="Active profile: <b>${cur}</b>" \
-            --width=520 --height=260 \
+            --width=560 --height=360 \
             --column="" --column="Profile" --column="Limits" \
             --print-column=2 \
             "${rows[@]}" 2>/dev/null || true)"
