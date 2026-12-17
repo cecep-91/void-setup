@@ -120,6 +120,7 @@ for uuid in uuids:
     if schemas.is_dir():
         subprocess.run(["glib-compile-schemas", str(schemas)], check=True)
 PY
+    chown "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.local" "${TARGET_HOME}/.local/share"
     chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.local/share/gnome-shell"
 fi
 

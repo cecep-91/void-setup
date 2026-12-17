@@ -111,7 +111,7 @@ export ZRAM_COMP_ALGORITHM=zstd
 export ZRAM_SIZE=100
 CONF
     cat <<'CONF' > /etc/sv/earlyoom/conf
-OPTS="-r 0 -m 4 -s 10 --avoid ^(Xorg|xfwm4|xfce4-session|xfce4-panel|sshd)$"
+OPTS="-r 0 -m 4 -s 10 --avoid ^(gnome-shell|Xwayland|Xorg|gdm|sshd)$"
 CONF
     cat <<'CONF' > /etc/cron.weekly/fstrim
 #!/bin/sh
