@@ -113,11 +113,11 @@ void-noir-glass/
 | `Super + E` | Open `Nautilus` Files (`Space` triggers `sushi` QuickLook preview) |
 | `Super + T` | Open Thermal Profile picker (`balanced` / `cool-game` / `quiet` / `stock`) |
 | `Super + L` | Lock screen immediately |
-| `Super + Q` / `Alt + F4` | Close active window |
+| `Alt + F4` | Close active window |
+| `Super + Q` / `Print` | Native GNOME interactive screenshot & screen recorder |
 | `Super + D` | Show / hide desktop |
 | `Super + Left / Right / Up` | Snap left / snap right / maximize |
 | `Super + 1..4` / `Super + Shift + 1..4` | Switch workspace 1–4 / Move active window to workspace 1–4 |
-| `Print` | Native GNOME interactive screenshot & screen recorder |
 | `Right Shift + F12` | Toggle MangoHud overlay inside games |
 
 ---

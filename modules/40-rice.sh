@@ -261,8 +261,9 @@ dconf write /org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6
 
 # Clean window buttons & keyboard ergonomics
 gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
-gsettings set org.gnome.desktop.wm.keybindings close "['<Super>q', '<Alt>F4']"
+gsettings set org.gnome.desktop.wm.keybindings close "['<Alt>F4']"
 gsettings set org.gnome.desktop.wm.keybindings show-desktop "['<Super>d']"
+gsettings set org.gnome.shell.keybindings show-screenshot-ui "['Print', '<Super>q']"
 for i in 1 2 3 4; do
     gsettings set org.gnome.shell.keybindings "switch-to-application-${i}" "[]"
     gsettings set org.gnome.desktop.wm.keybindings "switch-to-workspace-${i}" "['<Super>${i}']"
