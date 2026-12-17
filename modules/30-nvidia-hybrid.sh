@@ -34,8 +34,19 @@ grub_add_param "nvidia-drm.modeset=1"
 grub_add_param "nvidia-drm.fbdev=0"
 grub_commit
 
+# Keep GNOME Shell & GTK4 apps on the iGPU so hybrid NVIDIA drops to 0W D3cold when idle
+# (prime-run unsets these so offloaded games still use full NVIDIA EGL/GLX/Vulkan)
+if [ "${DRY_RUN}" = "1" ]; then
+    info "[dry-run] add GSK_RENDERER=ngl and __EGL_VENDOR_LIBRARY_FILENAMES=50_mesa.json to /etc/environment"
+else
+    touch /etc/environment
+    grep -q '^GSK_RENDERER=' /etc/environment || printf 'GSK_RENDERER=ngl\n' >> /etc/environment
+    grep -q '^__EGL_VENDOR_LIBRARY_FILENAMES=' /etc/environment || \
+        printf '__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json\n' >> /etc/environment
+fi
+
 enable_service tlp
-enable_service nvidia-powerd
+disable_service nvidia-powerd
 
 if [ "${DRY_RUN}" = "1" ]; then
     info "[dry-run] regenerate initramfs (xbps-reconfigure -f linux<ver>), reload udev & tlp"

@@ -1,5 +1,6 @@
 #!/bin/sh
 # NVIDIA PRIME Render Offload wrapper with 12 GiB persistent shader cache and NVAPI support
+unset __EGL_VENDOR_LIBRARY_FILENAMES GSK_RENDERER
 export __NV_PRIME_RENDER_OFFLOAD=1
 export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
 export __GLX_VENDOR_LIBRARY_NAME=nvidia
