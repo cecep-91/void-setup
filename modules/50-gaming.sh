@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Module 50: Gaming stack & optimizations:
 # - Steam + 32-bit drivers (auto-matches the detected Intel/AMD/NVIDIA GPUs + Mesa/Vulkan/PipeWire)
-# - GameMode, MangoHud (stealth monochrome), Vulkan-Tools
+# - gamescope (Wayland 4:3/custom resolution scaling), GameMode, MangoHud (stealth monochrome), Vulkan-Tools
 # - Native Discord (no autostart, optional via INSTALL_DISCORD=0)
-# - Crisp native-Hz (144Hz) in-game 4:3 stretched hardware panel-fitter modes (zero pixelation)
-# - Sysctl (vm.max_map_count, BBR + fq_codel, RAM-scaled min_free_kbytes), PAM limits, watchdog off
+# - Sysctl (vm.max_map_count, RAM-scaled min_free_kbytes), PAM limits, watchdog off
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
 
@@ -21,7 +20,7 @@ GAMING_PKGS=(
     libpipewire-32bit alsa-pipewire-32bit pipewire-32bit libpulseaudio-32bit
     gamemode libgamemode-32bit
     MangoHud MangoHud-32bit
-    Vulkan-Tools
+    gamescope Vulkan-Tools
     libatomic libXScrnSaver
 )
 
@@ -92,26 +91,12 @@ if [ "${DRY_RUN}" != "1" ]; then
     fi
 fi
 
-# 2. Native-Hz (144Hz) 4:3 stretched hardware panel-fitter setup (zero pixelation)
-log "Configuring native-Hz 4:3 stretched in-game display modes..."
-install_file "${REPO_ROOT}/scripts/setup-gaming-display.sh" "${TARGET_HOME}/.local/bin/setup-gaming-display.sh" 0755
+# 2. Ensure ownership on GameMode & MangoHud user configs
 if [ "${DRY_RUN}" != "1" ]; then
-    mkdir -p "${TARGET_HOME}/.config/autostart"
-    cat <<EOF > "${TARGET_HOME}/.config/autostart/gaming-display.desktop"
-[Desktop Entry]
-Type=Application
-Name=Gaming 4:3 Stretched Display Setup
-Exec=${TARGET_HOME}/.local/bin/setup-gaming-display.sh
-Hidden=false
-X-GNOME-Autostart-enabled=true
-EOF
     chown -R "${TARGET_USER}:${TARGET_USER}" \
         "${TARGET_HOME}/.config/gamemode.ini" \
-        "${TARGET_HOME}/.config/MangoHud" \
-        "${TARGET_HOME}/.local/bin/setup-gaming-display.sh" \
-        "${TARGET_HOME}/.config/autostart/gaming-display.desktop"
+        "${TARGET_HOME}/.config/MangoHud"
 fi
-run_in_user_session '"$HOME/.local/bin/setup-gaming-display.sh"' || true
 
 # 3. Native official Discord (no autostart!)
 if [ "${INSTALL_DISCORD}" = "1" ]; then

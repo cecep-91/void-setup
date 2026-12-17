@@ -10,7 +10,7 @@ fail() { FAIL=$((FAIL + 1)); printf '  \033[31m[FAIL]\033[0m %-28s %s\n' "$1" "$
 printf '\033[1m=== Void Noir Glass OS — System Health Check ===\033[0m\n'
 
 # 1. Runit services
-for svc in dbus NetworkManager bluetoothd avahi-daemon earlyoom irqbalance tlp chronyd ufw lightdm; do
+for svc in dbus NetworkManager bluetoothd avahi-daemon earlyoom irqbalance tlp chronyd ufw gdm; do
     if [ -L "/var/service/${svc}" ]; then
         ok "service:${svc}" "enabled"
     else
@@ -62,8 +62,8 @@ for d in /sys/bus/pci/devices/*; do
     esac
 done
 
-# 6. Desktop security, keyring, exFAT & applets
-for cmd_pair in "xfce4-screensaver:Screen locker" "gnome-keyring-daemon:Secret keyring" "nm-applet:Network applet" "blueman-applet:Bluetooth applet" "mkfs.exfat:exFAT support"; do
+# 6. Desktop shell, keyring & exFAT
+for cmd_pair in "gnome-shell:GNOME Shell" "gdm:GDM login manager" "gnome-keyring-daemon:Secret keyring" "nautilus:Files (Nautilus)" "mkfs.exfat:exFAT support"; do
     bin="${cmd_pair%%:*}"; label="${cmd_pair#*:}"
     if command -v "$bin" >/dev/null 2>&1; then ok "$label" "$bin installed"; else fail "$label" "$bin missing"; fi
 done

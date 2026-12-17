@@ -13,7 +13,7 @@ log "Module 10: Installing base system, audio, networking, power, logging & secu
 
 xbps_install \
     dbus elogind polkit curl tar xz nano btop fastfetch pciutils \
-    NetworkManager network-manager-applet iw iproute2 lsof bluez avahi nss-mdns \
+    NetworkManager iw iproute2 lsof bluez avahi nss-mdns \
     pipewire wireplumber alsa-pipewire rtkit \
     tlp tlp-rdw earlyoom irqbalance \
     chrony zramen socklog-void cronie ufw os-prober btrfs-progs

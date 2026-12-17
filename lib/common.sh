@@ -130,39 +130,16 @@ install_file() {
     install -Dm"${mode}" "$src" "$dst"
 }
 
-# Run a command inside the target user's active graphical X11/D-Bus session if one is running.
-run_in_user_session() {
+# Run gsettings / dconf configuration either inside the user's active GNOME D-Bus session
+# (NOIR_LIVE_SESSION=1) or headlessly on a fresh TTY/SSH install via dbus-run-session (NOIR_LIVE_SESSION=0).
+run_user_dbus() {
     local script="$1"
     if [ "${DRY_RUN}" = "1" ]; then
-        printf "${C_DIM}[dry-run]${C_RESET} run_in_user_session(%s): <xfconf/session commands>\n" "${TARGET_USER}"
-        return 0
-    fi
-    local pid dbus_addr disp
-    pid="$(pgrep -u "${TARGET_USER}" -n xfce4-session 2>/dev/null || true)"
-    if [ -z "$pid" ]; then
-        warn "No active xfce4-session for '${TARGET_USER}'; skipping live session apply (will apply on next login)."
-        return 1
-    fi
-    dbus_addr="$(tr '\0' '\n' < "/proc/${pid}/environ" 2>/dev/null | grep '^DBUS_SESSION_BUS_ADDRESS=' | cut -d= -f2- || true)"
-    disp="$(tr '\0' '\n' < "/proc/${pid}/environ" 2>/dev/null | grep '^DISPLAY=' | cut -d= -f2- || true)"
-    printf '%s\n' "$script" | su -s /bin/bash - "${TARGET_USER}" -c "
-export DISPLAY=\"${disp:-:0}\"
-export XDG_RUNTIME_DIR=\"/run/user/${TARGET_UID}\"
-export DBUS_SESSION_BUS_ADDRESS=\"${dbus_addr}\"
-exec bash -s
-"
-}
-
-# Run xfconf configuration either inside the active XFCE session (NOIR_LIVE_SESSION=1)
-# or headlessly on a fresh TTY install via dbus-run-session (NOIR_LIVE_SESSION=0).
-run_xfconf_session() {
-    local script="$1"
-    if [ "${DRY_RUN}" = "1" ]; then
-        printf "${C_DIM}[dry-run]${C_RESET} run_xfconf_session(%s): <xfconf/session commands>\n" "${TARGET_USER}"
+        printf "${C_DIM}[dry-run]${C_RESET} run_user_dbus(%s): <gsettings/dconf commands>\n" "${TARGET_USER}"
         return 0
     fi
     local pid dbus_addr disp dbus_bin
-    pid="$(pgrep -u "${TARGET_USER}" -n xfce4-session 2>/dev/null || true)"
+    pid="$(pgrep -u "${TARGET_USER}" -n 'gnome-shell|gnome-session-binary' 2>/dev/null || true)"
     if [ -n "$pid" ]; then
         dbus_addr="$(tr '\0' '\n' < "/proc/${pid}/environ" 2>/dev/null | grep '^DBUS_SESSION_BUS_ADDRESS=' | cut -d= -f2- || true)"
         disp="$(tr '\0' '\n' < "/proc/${pid}/environ" 2>/dev/null | grep '^DISPLAY=' | cut -d= -f2- || true)"
@@ -183,22 +160,22 @@ exec bash -s
         dbus_bin="$(command -v dbus-run-session 2>/dev/null || true)"
     fi
     if [ -z "$dbus_bin" ] || [ ! -x "$dbus_bin" ]; then
-        warn "dbus-run-session not found; skipping offline xfconf pre-seeding."
+        warn "dbus-run-session not found; skipping offline dconf pre-seeding."
         return 1
     fi
 
-    mkdir -p "${TARGET_HOME}/.config/xfce4/xfconf/xfce-perchannel-xml"
+    mkdir -p "${TARGET_HOME}/.config/dconf"
     chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.config"
-    info "No active xfce4-session — pre-seeding xfconf XML headlessly via dbus-run-session..."
+    info "No active GNOME session — pre-seeding dconf settings headlessly via dbus-run-session..."
     {
         printf '%s\n' "$script"
-        # Wait briefly so xfconfd flushes debounced XML writes before the temporary bus exits
+        # Wait briefly so dconf-service flushes ~/.config/dconf/user before the temporary bus exits
         printf 'sleep 0.5\n'
     } | su -s /bin/bash - "${TARGET_USER}" -c "
 export NOIR_LIVE_SESSION=0
 export HOME=\"${TARGET_HOME}\"
 export XDG_CONFIG_HOME=\"${TARGET_HOME}/.config\"
-export XDG_CONFIG_DIRS='/etc/xdg'
+export XDG_DATA_DIRS='/usr/local/share:/usr/share'
 export PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 exec \"${dbus_bin}\" -- bash -s
 "

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# void-noir-glass — Modular super-installer for Void Linux (XFCE + Noir Glass OS + Hybrid NVIDIA + Gaming)
+# void-noir-glass — Modular super-installer for Void Linux (Minimal GNOME Wayland + Hybrid NVIDIA + Gaming)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,10 +9,10 @@ source "${SCRIPT_DIR}/lib/common.sh"
 MODULES=(
     "repos:modules/00-repos.sh:Void Fastly mirrors + nonfree/multilib repositories"
     "base:modules/10-base.sh:Services, PipeWire (no mic suspend), NetworkManager + low-latency Wi-Fi, TLP, thermal-profile, chrony, zram, UFW, SSH"
-    "desktop:modules/20-desktop.sh:Xorg, Intel/AMD graphics, minimal XFCE 4.20, LightDM, xfce4-terminal, Firefox, Thunar/gvfs, lid-lock"
-    "nvidia:modules/30-nvidia-hybrid.sh:Hybrid NVIDIA (nvidia580, RTD3 D3cold 0W sleep, prime-run, dracut/GRUB)"
-    "rice:modules/40-rice.sh:Noir Glass OS theme, 3 resolution-independent islands, Rofi, Dunst + zero-overlap Conky widgets"
-    "gaming:modules/50-gaming.sh:Steam, 32-bit drivers, GameMode, MangoHud, Discord, BBR+fq_codel, RAM-scaled sysctl, 4:3 modes"
+    "desktop:modules/20-desktop.sh:Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, input defaults)"
+    "nvidia:modules/30-nvidia-hybrid.sh:Hybrid NVIDIA (nvidia580, RTD3 D3cold 0W sleep, PAT, prime-run, dracut/GRUB)"
+    "rice:modules/40-rice.sh:Stealth monochrome GNOME dconf, Inter/Fira Code, Papirus-Dark grey, Bibata cursor, Fish/Starship, 4K wallpapers"
+    "gaming:modules/50-gaming.sh:Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl"
 )
 
 usage() {
@@ -31,6 +31,7 @@ Behavior options:
   --user <username>     Target non-root desktop user (default: $SUDO_USER or first UID>=1000 user)
   --mirror <url>        Void mirror base URL (default: https://repo-fastly.voidlinux.org)
   --nvidia-pkg <pkg>    NVIDIA driver package (default: nvidia580)
+  --migrate-from-xfce   Purge old XFCE/LightDM/X11 rice packages, orphans, configs & logs before running modules
   --no-discord          Skip Discord inside the gaming module
   --no-ssh-hardening    Skip SSH key-only hardening inside the base module
   --dry-run             Print every step without modifying the system
@@ -71,6 +72,7 @@ in_csv() {
 MODE=""
 ONLY_LIST=""
 SKIP_LIST=""
+MIGRATE_FROM_XFCE=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -81,6 +83,7 @@ while [ $# -gt 0 ]; do
         --user)             shift; [ $# -gt 0 ] || err "--user requires a username"; export TARGET_USER="$1" ;;
         --mirror)           shift; [ $# -gt 0 ] || err "--mirror requires a URL"; export VOID_MIRROR="$1" ;;
         --nvidia-pkg)       shift; [ $# -gt 0 ] || err "--nvidia-pkg requires a package name"; export NVIDIA_PKG="$1" ;;
+        --migrate-from-xfce) MIGRATE_FROM_XFCE=1 ;;
         --no-discord)       export INSTALL_DISCORD=0 ;;
         --no-ssh-hardening) export ENABLE_SSH_HARDENING=0 ;;
         --dry-run)          export DRY_RUN=1 ;;
@@ -141,6 +144,12 @@ info "Target user : ${TARGET_USER} (${TARGET_HOME})"
 info "Dry run     : ${DRY_RUN}"
 info "Modules     : $(printf '%s ' "${SELECTED[@]%%:*}")"
 printf "\n"
+
+if [ "${MIGRATE_FROM_XFCE}" = "1" ]; then
+    printf -- "${C_BOLD}---> Running pre-step: purge-xfce (Remove XFCE/LightDM/X11 rice & orphans)${C_RESET}\n"
+    bash "${SCRIPT_DIR}/scripts/purge-xfce.sh"
+    printf "\n"
+fi
 
 for entry in "${SELECTED[@]}"; do
     IFS=':' read -r name script desc <<< "$entry"

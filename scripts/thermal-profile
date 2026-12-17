@@ -107,7 +107,7 @@ profile_desc() {
 
 notify_user() {
     local prof="$1"
-    if [ -n "${DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
         notify-send -a "Thermal Profile" -r 9411 "Thermal: ${prof}" "$(profile_desc "$prof")" 2>/dev/null || true
     fi
 }
@@ -243,24 +243,41 @@ open_menu() {
     local cur chosen pick
     cur="$(get_saved_profile)"
 
-    menu_line() {
-        local p="$1" mark=" "
-        [ "$p" = "$cur" ] && mark="●"
-        printf '%s %-10s %s\n' "$mark" "$p" "$(profile_desc "$p")"
-    }
+    if command -v zenity >/dev/null 2>&1; then
+        local rows=() p sel
+        for p in balanced cool-game quiet stock; do
+            sel="FALSE"; [ "$p" = "$cur" ] && sel="TRUE"
+            rows+=("$sel" "$p" "$(profile_desc "$p")")
+        done
+        pick="$(zenity --list --radiolist \
+            --title="Thermal Profile" \
+            --text="Active profile: <b>${cur}</b>" \
+            --width=520 --height=260 \
+            --column="" --column="Profile" --column="Limits" \
+            --print-column=2 \
+            "${rows[@]}" 2>/dev/null || true)"
+    elif command -v rofi >/dev/null 2>&1; then
+        menu_line() {
+            local p="$1" mark=" "
+            [ "$p" = "$cur" ] && mark="●"
+            printf '%s %-10s %s\n' "$mark" "$p" "$(profile_desc "$p")"
+        }
+        chosen="$(
+            {
+                menu_line "balanced"
+                menu_line "cool-game"
+                menu_line "quiet"
+                menu_line "stock"
+            } | rofi -dmenu -i -p "Thermal" \
+                -theme-str 'window { width: 470px; } listview { columns: 1; lines: 4; } entry { placeholder: "Select thermal profile..."; }'
+        )" || exit 0
+        pick="$(printf '%s\n' "$chosen" | awk '{print ($1 == "●" ? $2 : $1)}')"
+    else
+        echo "thermal-profile: install zenity or pass a profile name directly (balanced|cool-game|quiet|stock)." >&2
+        exit 1
+    fi
 
-    chosen="$(
-        {
-            menu_line "balanced"
-            menu_line "cool-game"
-            menu_line "quiet"
-            menu_line "stock"
-        } | rofi -dmenu -i -p "Thermal" \
-            -theme-str 'window { width: 470px; } listview { columns: 1; lines: 4; } entry { placeholder: "Select thermal profile..."; }'
-    )" || exit 0
-
-    pick="$(printf '%s\n' "$chosen" | awk '{print ($1 == "●" ? $2 : $1)}')"
-    [ -n "$pick" ] || exit 0
+    [ -n "${pick:-}" ] || exit 0
     exec "$0" "$pick"
 }
 
