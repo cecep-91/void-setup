@@ -51,19 +51,19 @@ else
     chmod 644 /usr/share/backgrounds/*
 fi
 
-# Orchis pitch-black dark themes (all dark accents, default Orchis-Orange-Dark: floating pill panel, Void logo, macOS buttons, black, primary & submenu)
-log "Installing Orchis pitch-black dark themes (-t all -s standard -i void -c dark --tweaks black primary macos submenu)..."
+# Orchis dark themes (all dark accents, default Orchis-Orange-Dark: floating pill panel, Void logo, macOS buttons, primary & submenu)
+log "Installing Orchis dark themes (-t all -s standard -i void -c dark --tweaks primary macos submenu)..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] install Orchis pitch-black dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Orange-Dark)"
+    info "[dry-run] install Orchis dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Orange-Dark)"
 else
-    if [ ! -f /usr/share/themes/Orchis-Orange-Dark/.void-noir-black ]; then
+    if [ ! -f /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard ]; then
         rm -rf /tmp/orchis-dl /usr/share/themes/Orchis*
         mkdir -p /tmp/orchis-dl /usr/share/themes
         curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/heads/master.tar.gz" \
             | tar -xzf - -C /tmp/orchis-dl --strip-components=1
-        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t all -s standard -i void -c dark --tweaks black primary macos submenu >/dev/null
+        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t all -s standard -i void -c dark --tweaks primary macos submenu >/dev/null
         rm -rf /tmp/orchis-dl
-        touch /usr/share/themes/Orchis-Orange-Dark/.void-noir-black
+        touch /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard
         chmod -R a+rX /usr/share/themes/Orchis*
     fi
     rm -f "${TARGET_HOME}/.config/gtk-3.0/settings.ini" "${TARGET_HOME}/.config/gtk-4.0/settings.ini"
@@ -255,7 +255,7 @@ gsettings set org.gnome.desktop.background picture-uri-dark "$WALL"
 gsettings set org.gnome.desktop.background picture-options 'zoom'
 gsettings set org.gnome.desktop.screensaver picture-uri "$WALL"
 
-# GNOME Terminal: inherit system Orchis pitch-black theme colors
+# GNOME Terminal: inherit system Orchis dark theme colors
 dconf write /org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9/use-theme-colors "true"
 
 # Clean window buttons & keyboard ergonomics
