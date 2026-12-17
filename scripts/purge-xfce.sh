@@ -11,10 +11,12 @@ resolve_target_user
 
 log "Purging XFCE, LightDM, and X11 rice packages, configs, scripts & logs for '${TARGET_USER}'..."
 
-# 1. Stop LightDM & user X11/XFCE daemons cleanly
+# 1. Stop LightDM, Avahi & user X11/XFCE daemons cleanly
 disable_service lightdm
+disable_service avahi-daemon
 if [ "${DRY_RUN}" != "1" ]; then
     sv down lightdm 2>/dev/null || true
+    sv down avahi-daemon 2>/dev/null || true
     for proc in xfce4-panel xfwm4 xfdesktop xfconfd xfce4-screensaver dunst xcape conky cava nm-applet blueman-applet libinput-gestures; do
         pkill -u "${TARGET_USER}" -f "$proc" 2>/dev/null || true
     done
@@ -30,8 +32,8 @@ PURGE_PKGS=(
     Thunar thunar-archive-plugin thunar-volman thunar-media-tags-plugin tumbler ffmpegthumbnailer
     lightdm lightdm-gtk-greeter xdg-desktop-portal-gtk
     rofi rofi-calc rofi-emoji dunst conky cava skippy-xd xcolor xcape wmctrl xdotool
-    maim xclip sct libinput-gestures blueman network-manager-applet brightnessctl
-    xarchiver ristretto mousepad xorg xorg-minimal
+    maim scrot xclip xclipboard sct libinput-gestures blueman network-manager-applet brightnessctl
+    xarchiver ristretto mousepad pavucontrol avahi nss-mdns xinit xorg xorg-minimal
 )
 
 TO_REMOVE=()
@@ -58,6 +60,7 @@ SYS_PATHS=(
     /usr/local/bin/noir-set-greeter-bg
     /etc/lightdm
     /usr/share/themes/Noir-Glass
+    /usr/share/themes/Astolfo-Noir
     /var/log/lightdm
     /var/cache/lightdm
     /var/lib/lightdm
@@ -70,6 +73,12 @@ for path in "${SYS_PATHS[@]}"; do
         rm -rf "$path"
     fi
 done
+if [ "${DRY_RUN}" != "1" ]; then
+    rm -f /var/log/Xorg*.log* 2>/dev/null || true
+    if [ -f /etc/nsswitch.conf ]; then
+        sed -i -E '/^hosts:/s/[[:space:]]+mdns(_minimal)?([[:space:]]+\[[^]]+\])?//g' /etc/nsswitch.conf
+    fi
+fi
 
 # 5. Remove user-level XFCE / Rofi / Dunst / Conky / Thunar configs, scripts & caches
 USER_PATHS=(
@@ -114,6 +123,7 @@ USER_PATHS=(
     "${TARGET_HOME}/.local/bin/wifi-status.sh"
     "${TARGET_HOME}/.local/bin/bt-status.sh"
     "${TARGET_HOME}/.themes/Noir-Glass"
+    "${TARGET_HOME}/.themes/Astolfo-Noir"
     "${TARGET_HOME}/.xprofile"
     "${TARGET_HOME}/.xsession-errors"
     "${TARGET_HOME}/.xsession-errors.old"
