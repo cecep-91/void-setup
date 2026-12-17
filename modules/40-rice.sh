@@ -244,9 +244,10 @@ gsettings set org.gnome.desktop.interface clock-show-weekday true
 gsettings set org.gnome.desktop.interface clock-show-date true
 gsettings set org.gnome.desktop.interface show-battery-percentage true
 
-# Enable golden 6 extensions + load portable golden settings via dconf (works headlessly without system schemas)
+# Enable golden 6 extensions + pinned dock apps + load portable golden settings via dconf
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['AlphabeticalAppGrid@stuarthayhurst', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com', 'user-theme@gnome-shell-extensions.gcampax.github.com']"
+gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'firefox.desktop', 'steam.desktop', 'discord.desktop', 'heroic.desktop']"
 
 # Default wallpaper (light + dark + lock screen)
 WALL='file:///usr/share/backgrounds/noir-default.jpg'
