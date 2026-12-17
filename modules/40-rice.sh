@@ -50,20 +50,22 @@ else
     chmod 644 /usr/share/backgrounds/*
 fi
 
-# Orchis-Orange-Dark (GTK3, GTK4/libadwaita & GNOME Shell theme)
-log "Installing Orchis-Orange-Dark theme (GTK3, GTK4 & GNOME Shell)..."
+# Orchis dark themes (all dark accents, default Orchis-Orange-Dark: floating pill panel, Void logo, macOS buttons, primary & submenu)
+log "Installing Orchis dark themes (-t all -s standard -i void -c dark --tweaks primary macos submenu)..."
 if [ "${DRY_RUN}" = "1" ]; then
-    info "[dry-run] install Orchis-Orange-Dark -> /usr/share/themes/Orchis-Orange-Dark + ~/.config/gtk-4.0 links"
+    info "[dry-run] install Orchis dark themes -> /usr/share/themes/Orchis*-Dark + ~/.config/gtk-4.0 links (Orchis-Orange-Dark)"
 else
-    if [ ! -d /usr/share/themes/Orchis-Orange-Dark ]; then
-        rm -rf /tmp/orchis-dl
+    if [ ! -f /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard ]; then
+        rm -rf /tmp/orchis-dl /usr/share/themes/Orchis*
         mkdir -p /tmp/orchis-dl /usr/share/themes
         curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/heads/master.tar.gz" \
             | tar -xzf - -C /tmp/orchis-dl --strip-components=1
-        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t orange -c dark --tweaks compact >/dev/null
+        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t all -s standard -i void -c dark --tweaks primary macos submenu >/dev/null
         rm -rf /tmp/orchis-dl
-        chmod -R a+rX /usr/share/themes/Orchis-Orange-Dark*
+        touch /usr/share/themes/Orchis-Orange-Dark/.void-noir-standard
+        chmod -R a+rX /usr/share/themes/Orchis*
     fi
+    rm -f "${TARGET_HOME}/.config/gtk-3.0/settings.ini" "${TARGET_HOME}/.config/gtk-4.0/settings.ini"
     if [ -d /usr/share/themes/Orchis-Orange-Dark/gtk-4.0 ]; then
         mkdir -p "${TARGET_HOME}/.config/gtk-4.0"
         ln -sfn /usr/share/themes/Orchis-Orange-Dark/gtk-4.0/assets       "${TARGET_HOME}/.config/gtk-4.0/assets"
