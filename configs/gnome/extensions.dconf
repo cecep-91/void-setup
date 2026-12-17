@@ -7,7 +7,7 @@ settings-version=14
 override-background=true
 pipeline='pipeline_migrated_dynamic_blur'
 pipeline-auto-mode=false
-style-dialogs=0
+style-dialogs=1
 
 [blur-my-shell/applications]
 blur=false
