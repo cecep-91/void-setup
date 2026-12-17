@@ -11,10 +11,10 @@ require_root
 require_void
 resolve_target_user
 
-log "Module 40: Installing Noir Glass fonts, icons, cursor, shell & dark wallpapers..."
+log "Module 40: Installing Orchis-Purple-Dark, golden GNOME extensions, fonts, icons, cursor & shell..."
 
 xbps_install \
-    fish-shell starship qt5ct qt6ct \
+    fish-shell starship qt5ct qt6ct libgtop sassc \
     papirus-icon-theme papirus-folders adwaita-icon-theme \
     font-inter font-firacode nerd-fonts-symbols-ttf noto-fonts-ttf dejavu-fonts-ttf
 
@@ -48,6 +48,79 @@ else
     [ -s /usr/share/backgrounds/oled-astolfo-4k.png ] || \
         curl -fsSL -o /usr/share/backgrounds/oled-astolfo-4k.png "https://w.wallhaven.cc/full/e7/wallhaven-e72kv8.png"
     chmod 644 /usr/share/backgrounds/*
+fi
+
+# Orchis-Purple-Dark (GTK3, GTK4/libadwaita & GNOME Shell theme)
+log "Installing Orchis-Purple-Dark theme (GTK3, GTK4 & GNOME Shell)..."
+if [ "${DRY_RUN}" = "1" ]; then
+    info "[dry-run] install Orchis-Purple-Dark -> /usr/share/themes/Orchis-Purple-Dark + ~/.config/gtk-4.0 links"
+else
+    if [ ! -d /usr/share/themes/Orchis-Purple-Dark ]; then
+        rm -rf /tmp/orchis-dl
+        mkdir -p /tmp/orchis-dl /usr/share/themes
+        curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/heads/master.tar.gz" \
+            | tar -xzf - -C /tmp/orchis-dl --strip-components=1
+        bash /tmp/orchis-dl/install.sh -d /usr/share/themes -t purple -c dark --tweaks compact >/dev/null
+        rm -rf /tmp/orchis-dl
+        chmod -R a+rX /usr/share/themes/Orchis-Purple-Dark*
+    fi
+    if [ -d /usr/share/themes/Orchis-Purple-Dark/gtk-4.0 ]; then
+        mkdir -p "${TARGET_HOME}/.config/gtk-4.0"
+        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/assets       "${TARGET_HOME}/.config/gtk-4.0/assets"
+        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/gtk.css      "${TARGET_HOME}/.config/gtk-4.0/gtk.css"
+        ln -sfn /usr/share/themes/Orchis-Purple-Dark/gtk-4.0/gtk-dark.css "${TARGET_HOME}/.config/gtk-4.0/gtk-dark.css"
+    fi
+fi
+
+# Golden set of 7 GNOME extensions (installed headlessly via extensions.gnome.org API — never needs running Shell D-Bus)
+log "Installing golden GNOME extensions (headless-safe)..."
+if [ "${DRY_RUN}" = "1" ]; then
+    info "[dry-run] download & compile schemas for 6 EGO extensions + enable system user-theme"
+else
+    SHELL_MAJOR="$(gnome-shell --version 2>/dev/null | awk '{print int($3)}' || echo 48)"
+    [ -n "$SHELL_MAJOR" ] && [ "$SHELL_MAJOR" -gt 0 ] 2>/dev/null || SHELL_MAJOR=48
+    EXT_BASE="${TARGET_HOME}/.local/share/gnome-shell/extensions"
+    mkdir -p "$EXT_BASE"
+
+    /usr/bin/python3 - "$SHELL_MAJOR" "$EXT_BASE" <<'PY'
+import io, json, shutil, subprocess, sys, urllib.parse, urllib.request, zipfile
+from pathlib import Path
+
+shell_ver, ext_base = sys.argv[1], Path(sys.argv[2])
+uuids = [
+    "AlphabeticalAppGrid@stuarthayhurst",
+    "appindicatorsupport@rgcjonas.gmail.com",
+    "blur-my-shell@aunetx",
+    "caffeine@patapon.info",
+    "clipboard-indicator@tudmotu.com",
+    "Resource_Monitor@Ory0n",
+]
+
+for uuid in uuids:
+    dest = ext_base / uuid
+    if not (dest / "metadata.json").is_file():
+        info_url = f"https://extensions.gnome.org/extension-info/?uuid={urllib.parse.quote(uuid)}&shell_version={shell_ver}"
+        req = urllib.request.Request(info_url, headers={"User-Agent": "void-noir-glass/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            meta = json.loads(resp.read().decode("utf-8"))
+        dl_path = meta.get("download_url")
+        if not dl_path:
+            raise RuntimeError(f"No download_url for {uuid} on GNOME Shell {shell_ver}")
+        dl_url = "https://extensions.gnome.org" + dl_path
+        req_zip = urllib.request.Request(dl_url, headers={"User-Agent": "void-noir-glass/1.0"})
+        with urllib.request.urlopen(req_zip, timeout=60) as resp:
+            data = resp.read()
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            zf.extractall(dest)
+        print(f"    installed {uuid} (v{meta.get('version', '?')})")
+    schemas = dest / "schemas"
+    if schemas.is_dir():
+        subprocess.run(["glib-compile-schemas", str(schemas)], check=True)
+PY
+    chown -R "${TARGET_USER}:${TARGET_USER}" "${TARGET_HOME}/.local/share/gnome-shell"
 fi
 
 # User configs: fontconfig, fish, starship, bash fallback, Qt5/6 dark
@@ -151,8 +224,10 @@ fi
 # Apply native GNOME dark appearance, typography, wallpaper & keyboard ergonomics
 log "Applying GNOME dark theme, Inter/Fira Code fonts, wallpaper & shortcuts..."
 run_user_dbus "$(cat <<'GSETTINGS'
-# Dark mode, typography, icons & cursor
+# Dark mode, Orchis-Purple-Dark, typography, icons & cursor
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+gsettings set org.gnome.desktop.interface gtk-theme 'Orchis-Purple-Dark'
+gsettings set org.gnome.desktop.interface accent-color 'purple' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface font-name 'Inter 10'
 gsettings set org.gnome.desktop.interface document-font-name 'Inter 10'
 gsettings set org.gnome.desktop.interface monospace-font-name 'Fira Code 10.5'
@@ -165,6 +240,17 @@ gsettings set org.gnome.desktop.interface clock-format '24h'
 gsettings set org.gnome.desktop.interface clock-show-weekday true
 gsettings set org.gnome.desktop.interface clock-show-date true
 gsettings set org.gnome.desktop.interface show-battery-percentage true
+
+# Enable golden 7 extensions + pre-seed settings via dconf (works headlessly without installed system schemas)
+gsettings set org.gnome.shell disable-user-extensions false
+gsettings set org.gnome.shell enabled-extensions "['AlphabeticalAppGrid@stuarthayhurst', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com', 'Resource_Monitor@Ory0n', 'user-theme@gnome-shell-extensions.gcampax.github.com']"
+dconf write /org/gnome/shell/extensions/user-theme/name "'Orchis-Purple-Dark'"
+dconf write /org/gnome/shell/extensions/blur-my-shell/panel/blur "false"
+dconf write /org/gnome/shell/extensions/blur-my-shell/dash-to-dock/blur "false"
+dconf write /org/gnome/shell/extensions/blur-my-shell/overview/style-components "3"
+dconf write /org/gnome/shell/extensions/caffeine/restore-state "true"
+dconf write /org/gnome/shell/extensions/clipboard-indicator/history-size "100"
+dconf write /org/gnome/shell/extensions/clipboard-indicator/move-item-first "true"
 
 # Dark 4K wallpaper (light + dark + lock screen)
 WALL='file:///usr/share/backgrounds/noir-minimal-5k.jpg'

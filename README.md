@@ -49,7 +49,7 @@ void-noir-glass/
 │   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, avahi, UFW
 │   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, Ptyxis, Nautilus, Firefox, mpv, exFAT, input defaults)
 │   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
-│   ├── 40-rice.sh                           # Stealth dark GNOME gsettings, Inter/Fira Code, Papirus-Dark grey, Bibata cursor, Fish/Starship, 4K wallpapers
+│   ├── 40-rice.sh                           # Orchis-Purple-Dark (GTK3/4/Shell), 7 golden GNOME extensions (headless-safe), fonts, Fish/Starship, 4K wallpapers
 │   └── 50-gaming.sh                         # Steam, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, RAM-scaled sysctl
 ├── configs/
 │   ├── dracut/nvidia.conf                   # Omit nouveau & early NVIDIA modules from initramfs
