@@ -1,6 +1,14 @@
 # Void Noir Glass — Minimal GNOME Wayland Edition
 
-Production-ready, modular Void Linux (`glibc x86_64`) installer combining **minimal GNOME 48 Wayland (`gnome-core` + `gdm`)**, **0 W hybrid NVIDIA `D3cold` sleep**, **low-latency Wi-Fi**, **full-performance PipeWire audio**, **universal thermal & battery management**, and **Steam/UE5 gaming optimizations** — with zero desktop bloat.
+Production-ready, modular Void Linux (`glibc x86_64`) installer combining **minimal GNOME 48 Wayland (`gnome-core` + `gdm`)**, **0 W hybrid NVIDIA `D3cold` sleep**, **low-latency Wi-Fi**, **full-performance PipeWire audio**, **universal thermal & battery management**, and **Steam/Heroic/UE5 gaming optimizations** — with zero desktop bloat.
+
+## Screenshots
+
+| Clean Desktop & Floating Pill Panel | Blurred Overview & Pinned Dock |
+| :---: | :---: |
+| ![Desktop](assets/desktop.png) | ![Overview](assets/desktop-overview.png) |
+
+![Terminal, Fastfetch & noir-doctor Health Check](assets/apps-workspace.png)
 
 ---
 
