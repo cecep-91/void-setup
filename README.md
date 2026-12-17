@@ -39,7 +39,7 @@ sudo ./install.sh --migrate-from-xfce --only base,desktop,rice
 | `--migrate-from-xfce` | Runs `scripts/purge-xfce.sh` before selected modules to strip all XFCE/LightDM/X11 rice packages, orphans, configs, scripts, and logs. |
 | `--user <name>` | Target non-root user (default: `$SUDO_USER` or first `UID >= 1000` user). |
 | `--mirror <url>` | Void mirror base URL (default: `https://repo-fastly.voidlinux.org`). |
-| `--nvidia-pkg <pkg>` | NVIDIA driver branch (default: `nvidia580`). |
+| `--nvidia-pkg <pkg>` | NVIDIA driver branch (default: `nvidia`, latest R620+; pass `nvidia580` for Pascal/Maxwell). |
 | `--no-discord` | Skip Discord inside `gaming`. |
 | `--no-ssh-hardening` | Skip key-only SSH drop-in inside `base`. |
 | `--dry-run` | Print every action without modifying the system. |
@@ -56,7 +56,7 @@ void-noir-glass/
 │   ├── 00-repos.sh                          # Nonfree/multilib repos + Fastly CDN mirrors
 │   ├── 10-base.sh                           # Core services, PipeWire, low-latency Wi-Fi, TLP, zram 100%, earlyoom, irqbalance, UFW
 │   ├── 20-desktop.sh                        # Minimal GNOME 48 Wayland (gnome-core, GDM, GNOME Terminal, Nautilus, Firefox, mpv, exFAT, idle daemon trim)
-│   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA nvidia580, RTD3 0W D3cold, PAT write-combining, prime-run, dracut/GRUB
+│   ├── 30-nvidia-hybrid.sh                  # Hybrid NVIDIA (latest nvidia R620+), RTD3 0W D3cold, iGPU desktop pin, prime-run, dracut/GRUB
 │   ├── 40-rice.sh                           # Orchis-Purple-Dark floating panel, 6 golden GNOME extensions + settings, fonts, Fish/Starship, wallpaper
 │   └── 50-gaming.sh                         # Steam, Heroic, latest Proton-CachyOS & GE-Proton, 32-bit drivers, gamescope, GameMode, MangoHud, Discord, sysctl
 ├── configs/
@@ -70,7 +70,7 @@ void-noir-glass/
 │   │   ├── bbr-modules-load.conf            # Load tcp_bbr and sch_fq_codel at boot
 │   │   ├── iwlwifi-perf.conf                # Intel Wi-Fi: power_save=0, uapsd_disable=1, iwlmvm power_scheme=1
 │   │   ├── no-beep.conf                     # Blacklist pcspkr & snd_pcsp hardware beeps
-│   │   └── nvidia-hybrid.conf               # Nouveau blacklist + EnableGpuFirmware=0 + DynamicPowerManagement=0x02 + UsePageAttributeTable=1
+│   │   └── nvidia-hybrid.conf               # Nouveau blacklist + DynamicPowerManagement=0x02 (0 W D3cold) + nvidia_drm.modeset=1
 │   ├── mpv/mpv.conf                         # VA-API hardware decode on iGPU (keeps dGPU asleep)
 │   ├── networkmanager/
 │   │   ├── dns.conf                         # Native resolv.conf handling (dns=default)

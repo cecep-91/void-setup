@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Module 30: Hybrid Intel/AMD + NVIDIA laptop setup (NVIDIA-specific only):
-# - Proprietary nvidia580 (avoids nvidia-595 GSP/ACPI boot rwlock deadlocks)
+# - Latest NVIDIA driver branch (default: nvidia R620+, override with --nvidia-pkg nvidia580 for Pascal/Maxwell)
 # - Fine-grained Runtime D3 (D3cold) sleep on AC & battery (0 W idle)
 # - prime-run offload helper, nouveau blacklist, DRM KMS flags, dracut/initramfs
 # TLP, thermald and thermal-profile live in module 10 (base).
@@ -10,7 +10,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
 require_root
 require_void
 
-NVIDIA_PKG="${NVIDIA_PKG:-nvidia580}"
+NVIDIA_PKG="${NVIDIA_PKG:-nvidia}"
 HEADERS_PKG="$(detect_kernel_headers_pkg)"
 
 log "Module 30: Installing hybrid NVIDIA stack (${NVIDIA_PKG} + ${HEADERS_PKG})..."

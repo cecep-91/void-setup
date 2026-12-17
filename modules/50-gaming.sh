@@ -35,13 +35,13 @@ for v in $VENDORS; do
     esac
 done
 
-# Match the installed NVIDIA driver branch automatically (never mix nvidia580 with nvidia 595!)
+# Match the installed NVIDIA driver branch automatically (never mix nvidia with nvidia580!)
 if [ "${DRY_RUN}" = "1" ]; then
-    GAMING_PKGS+=(nvidia580-libs-32bit)
-elif xbps-query nvidia580 >/dev/null 2>&1; then
-    GAMING_PKGS+=(nvidia580-libs-32bit)
+    GAMING_PKGS+=(nvidia-libs-32bit)
 elif xbps-query nvidia >/dev/null 2>&1; then
     GAMING_PKGS+=(nvidia-libs-32bit)
+elif xbps-query nvidia580 >/dev/null 2>&1; then
+    GAMING_PKGS+=(nvidia580-libs-32bit)
 fi
 
 xbps_install_available "${GAMING_PKGS[@]}"
