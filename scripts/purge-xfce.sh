@@ -29,8 +29,9 @@ PURGE_PKGS=(
     xfwm4 xfce4-session xfce4-panel xfce4-settings xfdesktop xfconf xfce4-screensaver
     xfce4-power-manager xfce4-pulseaudio-plugin xfce4-clipman-plugin xfce4-genmon-plugin
     xfce-polkit xfce4-docklike-plugin xfce4-terminal xfce4-screenshooter xfce4-notifyd
+    exo garcon libxfce4ui libxfce4panel libxfce4util libxfce4windowing
     Thunar thunar-archive-plugin thunar-volman thunar-media-tags-plugin tumbler ffmpegthumbnailer
-    lightdm lightdm-gtk-greeter xdg-desktop-portal-gtk
+    lightdm lightdm-gtk-greeter liblightdm-gobject xdg-desktop-portal-gtk
     rofi rofi-calc rofi-emoji dunst conky cava skippy-xd xcolor xcape wmctrl xdotool
     maim scrot xclip xclipboard sct libinput-gestures blueman network-manager-applet brightnessctl
     xarchiver ristretto mousepad pavucontrol avahi nss-mdns xinit xorg xorg-minimal
